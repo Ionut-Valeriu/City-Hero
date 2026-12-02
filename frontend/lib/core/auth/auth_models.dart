@@ -1,0 +1,121 @@
+enum UserRole {
+  citizen('Citizen', 'Cetățean'),
+  authority('Authority', 'Autoritate'),
+  admin('Admin', 'Administrator');
+
+  final String apiValue;
+  final String displayName;
+
+  const UserRole(this.apiValue, this.displayName);
+
+  static UserRole fromApi(String value) {
+    return UserRole.values.firstWhere(
+      (role) => role.apiValue.toLowerCase() == value.toLowerCase(),
+      orElse: () => UserRole.citizen,
+    );
+  }
+
+  String get homeRoute => switch (this) {
+        UserRole.citizen => '/citizen',
+        UserRole.authority => '/authority',
+        UserRole.admin => '/admin/members',
+      };
+}
+
+class UserSummary {
+  final int id;
+  final UserRole role;
+  final String fullName;
+  final String email;
+  final String? institutionName;
+
+  const UserSummary({
+    required this.id,
+    required this.role,
+    required this.fullName,
+    required this.email,
+    this.institutionName,
+  });
+
+  factory UserSummary.fromJson(Map<String, dynamic> json) {
+    return UserSummary(
+      id: (json['id'] as num).toInt(),
+      role: UserRole.fromApi(json['role'] as String),
+      fullName: json['fullName'] as String,
+      email: json['email'] as String,
+      institutionName: json['institutionName'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'role': role.apiValue,
+        'fullName': fullName,
+        'email': email,
+        'institutionName': institutionName,
+      };
+}
+
+class AuthResult {
+  final bool pendingApproval;
+  final String? token;
+  final DateTime? expiresAt;
+  final UserSummary user;
+
+  const AuthResult({
+    required this.pendingApproval,
+    this.token,
+    this.expiresAt,
+    required this.user,
+  });
+
+  factory AuthResult.fromJson(Map<String, dynamic> json) {
+    return AuthResult(
+      pendingApproval: json['pendingApproval'] as bool? ?? false,
+      token: json['token'] as String?,
+      expiresAt: json['expiresAt'] != null
+          ? DateTime.tryParse(json['expiresAt'] as String)
+          : null,
+      user: UserSummary.fromJson(json['user'] as Map<String, dynamic>),
+    );
+  }
+}
+
+class InstitutionMember {
+  final int userId;
+  final String fullName;
+  final String email;
+  final int institutionId;
+  final String institutionName;
+  final String fiscalCode;
+  final DateTime createdAt;
+  final DateTime? approvedAt;
+
+  const InstitutionMember({
+    required this.userId,
+    required this.fullName,
+    required this.email,
+    required this.institutionId,
+    required this.institutionName,
+    required this.fiscalCode,
+    required this.createdAt,
+    this.approvedAt,
+  });
+
+  bool get isApproved => approvedAt != null;
+
+  factory InstitutionMember.fromJson(Map<String, dynamic> json) {
+    return InstitutionMember(
+      userId: (json['userId'] as num).toInt(),
+      fullName: json['fullName'] as String,
+      email: json['email'] as String,
+      institutionId: (json['institutionId'] as num).toInt(),
+      institutionName: json['institutionName'] as String,
+      fiscalCode: json['fiscalCode'] as String,
+      createdAt: DateTime.parse(json['createdAt'] as String),
+      approvedAt: json['approvedAt'] != null
+          ? DateTime.parse(json['approvedAt'] as String)
+          : null,
+    );
+  }
+}

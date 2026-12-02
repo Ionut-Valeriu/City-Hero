@@ -1,0 +1,72 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
+
+import '../auth/auth_models.dart';
+import '../auth/auth_provider.dart';
+import '../../features/admin/screens/admin_members_screen.dart';
+import '../../features/auth/screens/login_screen.dart';
+import '../../features/auth/screens/register_screen.dart';
+import '../../features/authority/screens/authority_home_shell.dart';
+import '../../features/citizen/screens/citizen_home_shell.dart';
+
+GoRouter createAppRouter(AuthProvider authProvider) {
+  return GoRouter(
+    initialLocation: '/login',
+    refreshListenable: authProvider,
+    redirect: (BuildContext context, GoRouterState state) {
+      if (!authProvider.isInitialized) {
+        return null;
+      }
+
+      final location = state.matchedLocation;
+      final isAuthRoute = location == '/login' || location == '/register';
+
+      if (!authProvider.isAuthenticated) {
+        return isAuthRoute ? null : '/login';
+      }
+
+      final role = authProvider.user!.role;
+      final home = role.homeRoute;
+
+      if (isAuthRoute) {
+        return home;
+      }
+
+      if (location.startsWith('/citizen') && role != UserRole.citizen) {
+        return home;
+      }
+      if (location.startsWith('/authority') && role != UserRole.authority) {
+        return home;
+      }
+      if (location.startsWith('/admin') && role != UserRole.admin) {
+        return home;
+      }
+
+      return null;
+    },
+    routes: [
+      GoRoute(
+        path: '/login',
+        builder: (context, state) => LoginScreen(
+          initialNotice: state.extra is String ? state.extra as String : null,
+        ),
+      ),
+      GoRoute(
+        path: '/register',
+        builder: (context, state) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: '/citizen',
+        builder: (context, state) => const CitizenHomeShell(),
+      ),
+      GoRoute(
+        path: '/authority',
+        builder: (context, state) => const AuthorityHomeShell(),
+      ),
+      GoRoute(
+        path: '/admin/members',
+        builder: (context, state) => const AdminMembersScreen(),
+      ),
+    ],
+  );
+}
