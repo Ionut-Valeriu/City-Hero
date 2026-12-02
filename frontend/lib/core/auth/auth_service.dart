@@ -1,0 +1,49 @@
+import '../network/api_client.dart';
+import 'auth_models.dart';
+
+class AuthService {
+  final ApiClient _apiClient;
+
+  AuthService(this._apiClient);
+
+  Future<AuthResult> login({
+    required String email,
+    required String password,
+  }) async {
+    final data = await _apiClient.post(
+      '/api/auth/login',
+      data: {
+        'email': email.trim(),
+        'password': password,
+      },
+    );
+    return AuthResult.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<AuthResult> register({
+    required String accountType,
+    required String fullName,
+    required String email,
+    required String password,
+    String? institutionName,
+    String? fiscalCode,
+  }) async {
+    final data = await _apiClient.post(
+      '/api/auth/register',
+      data: {
+        'accountType': accountType,
+        'fullName': fullName.trim(),
+        'email': email.trim(),
+        'password': password,
+        'institutionName': institutionName?.trim(),
+        'fiscalCode': fiscalCode?.trim(),
+      },
+    );
+    return AuthResult.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<UserSummary> me() async {
+    final data = await _apiClient.get('/api/auth/me');
+    return UserSummary.fromJson(data as Map<String, dynamic>);
+  }
+}
