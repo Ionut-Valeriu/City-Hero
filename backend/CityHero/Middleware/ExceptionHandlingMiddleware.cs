@@ -42,12 +42,8 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
         }
     }
 
-    private async Task HandleSqlExceptionAsync(HttpContext context, SqlException sqlEx)
-    {
-        logger.LogWarning("SQL error {Number} on {Path}: {Message}",
-            sqlEx.Number, context.Request.Path, sqlEx.Message);
-
-        var (status, code, message) = sqlEx.Number switch
+    public static (int StatusCode, string Code, string Message) MapSqlError(int errorNumber) =>
+        errorNumber switch
         {
             2627 or 2601 => (
                 StatusCodes.Status409Conflict,
@@ -57,20 +53,78 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
                 StatusCodes.Status400BadRequest,
                 "VALIDATION_ERROR",
                 "Datele introduse nu respectă constrângerile bazei de date."),
-            50011 or 50012 or 50013 => (
+            50001 => (
+                StatusCodes.Status400BadRequest,
+                "BUSINESS_RULE_VIOLATION",
+                "Rolul unui cont nu poate fi modificat."),
+            50002 => (
+                StatusCodes.Status400BadRequest,
+                "BUSINESS_RULE_VIOLATION",
+                "Doar conturile de tip Autoritate pot aparține unei instituții."),
+            50003 => (
+                StatusCodes.Status400BadRequest,
+                "BUSINESS_RULE_VIOLATION",
+                "Sancțiunea nu poate fi aplicată pentru acest utilizator sau în această perioadă."),
+            50004 => (
+                StatusCodes.Status400BadRequest,
+                "BUSINESS_RULE_VIOLATION",
+                "Sesizările și istoricul acestora nu pot fi modificate sau șterse direct."),
+            50010 => (
+                StatusCodes.Status400BadRequest,
+                "BUSINESS_RULE_VIOLATION",
+                "Este permisă înregistrarea unei singure acțiuni pe rând."),
+            50011 => (
                 StatusCodes.Status403Forbidden,
                 "FORBIDDEN",
-                sqlEx.Message),
+                "Rolul dumneavoastră nu are permisiunea de a efectua această acțiune."),
+            50012 => (
+                StatusCodes.Status403Forbidden,
+                "INSTITUTION_NOT_APPROVED",
+                "Contul instituțional nu a fost încă aprobat de către Administrator."),
+            50013 => (
+                StatusCodes.Status403Forbidden,
+                "ACCOUNT_BLOCKED",
+                "Contul dumneavoastră este blocat."),
+            50014 => (
+                StatusCodes.Status404NotFound,
+                "NOT_FOUND",
+                "Sesizarea specificată nu există."),
+            50015 => (
+                StatusCodes.Status400BadRequest,
+                "BUSINESS_RULE_VIOLATION",
+                "Acțiunea nu este permisă pentru starea curentă a sesizării."),
+            50016 => (
+                StatusCodes.Status400BadRequest,
+                "BUSINESS_RULE_VIOLATION",
+                "Această tranziție de stare nu este permisă."),
+            50017 => (
+                StatusCodes.Status400BadRequest,
+                "BUSINESS_RULE_VIOLATION",
+                "Nu puteți vota propria sesizare."),
+            50018 => (
+                StatusCodes.Status400BadRequest,
+                "BUSINESS_RULE_VIOLATION",
+                "Sesizarea necesită cel puțin 3 contestări pentru această acțiune."),
+            50019 => (
+                StatusCodes.Status400BadRequest,
+                "BUSINESS_RULE_VIOLATION",
+                "Puteți trimite cel mult 5 sesizări pe zi."),
             >= 50001 and <= 50019 => (
                 StatusCodes.Status400BadRequest,
                 "BUSINESS_RULE_VIOLATION",
-                sqlEx.Message),
+                "Operațiunea nu respectă regulile aplicației."),
             _ => (
                 StatusCodes.Status500InternalServerError,
                 "DATABASE_ERROR",
                 "Eroare la procesarea operațiunii în baza de date.")
         };
 
+    private async Task HandleSqlExceptionAsync(HttpContext context, SqlException sqlEx)
+    {
+        logger.LogWarning("SQL error {Number} on {Path}: {Message}",
+            sqlEx.Number, context.Request.Path, sqlEx.Message);
+
+        var (status, code, message) = MapSqlError(sqlEx.Number);
         await WriteErrorAsync(context, status, new ApiErrorResponse(code, message));
     }
 
