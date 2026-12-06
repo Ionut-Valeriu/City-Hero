@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using CityHero.Data;
 using CityHero.DTOs;
+using CityHero.Extensions;
 using CityHero.Middleware;
 using CityHero.Options;
 using CityHero.Repositories;
@@ -41,6 +42,7 @@ builder.Services.AddSingleton<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IAdminMemberService, AdminMemberService>();
 builder.Services.AddScoped<IAuthorizationHandler, ActiveAccountHandler>();
+builder.Services.AddPhotoStorageFeature(builder.Configuration);
 
 var jsonErrorOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
