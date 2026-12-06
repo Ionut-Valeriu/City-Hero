@@ -1,0 +1,52 @@
+# Production / Staging containerized stack (Docker Compose & Podman Compose)
+# Serves ASP.NET Core API + Flutter Web on :8080 while keeping SQL Server (:1433) strictly internal.
+services:
+  cityhero-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: cityhero-db
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+    volumes:
+      - sql-data:/var/opt/mssql
+    networks:
+      - cityhero-net
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  cityhero-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cityhero-api
+    restart: unless-stopped
+    depends_on:
+      cityhero-db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      APPLY_MIGRATIONS: "true"
+      ConnectionStrings__DefaultConnection: "Server=cityhero-db,1433;Database=CityHeroDB;User Id=sa;Password=${DB_PASSWORD:?DB_PASSWORD must be set in .env};TrustServerCertificate=True;"
+      JWT_KEY: ${JWT_KEY:?JWT_KEY must be set in .env}
+      PHOTOS_PATH: /app/photos
+      PhotoStorage__RootPath: /app/photos
+    volumes:
+      - photos:/app/photos
+    networks:
+      - cityhero-net
+
+networks:
+  cityhero-net:
+    driver: bridge
+
+volumes:
+  sql-data:
+  photos:
