@@ -172,3 +172,38 @@ Approves or rejects a pending institutional account (`E12`).
 - `approved: false`: allowed only while `ApprovedAt IS NULL`; deletes the pending `InstitutionMembers` and `Users` rows atomically and returns **`204 No Content`**.
 - **`404 Not Found`**: `NOT_FOUND` (no institutional member for `userId`).
 - **`409 Conflict`**: `ALREADY_APPROVED` (attempting to reject an already-approved account).
+
+---
+
+## Sprint 2 Endpoints — Report Photos
+
+### 5. `POST /api/photos` (`Authorize(Roles = "Citizen")`)
+
+Uploads and validates a report photo (`JPG`/`PNG`, max `5 MB`), persists it on the configured disk volume (`PhotoStorage:RootPath` / `PHOTOS_PATH`), and returns a unique `photoPath` ready to store in `Reports.PhotoPath`.
+
+- **Content-Type**: `multipart/form-data`
+- **Form field**: `file` (JPG or PNG, $\le 5\text{ MB}$, validated by extension, content type, and magic bytes)
+
+#### Responses
+- **`201 Created`** (`Location: /api/photos/<fileName>`):
+  ```json
+  {
+    "fileName": "9c3a7d8b5c2f4f2ea7f4a6b54f74a3a1.jpg",
+    "photoPath": "/api/photos/9c3a7d8b5c2f4f2ea7f4a6b54f74a3a1.jpg",
+    "contentType": "image/jpeg",
+    "sizeBytes": 245120
+  }
+  ```
+- **`400 Bad Request`**: `VALIDATION_ERROR` (missing/empty file, exceeds 5 MB, unsupported format, or invalid JPG/PNG signature)
+- **`401 Unauthorized`**: `UNAUTHORIZED`
+- **`403 Forbidden`**: `FORBIDDEN`
+
+---
+
+### 6. `GET /api/photos/{fileName}` (`AllowAnonymous`)
+
+Serves a previously uploaded report photo with its detected `image/jpeg` or `image/png` content type and `Cache-Control: public, max-age=86400`.
+
+#### Responses
+- **`200 OK`**: raw image bytes (`image/jpeg` or `image/png`)
+- **`404 Not Found`**: `NOT_FOUND` (invalid filename or photo does not exist)
