@@ -1,0 +1,117 @@
+import 'dart:typed_data';
+
+import '../../../core/network/api_client.dart';
+import '../models/report_models.dart';
+
+class ReportsService {
+  final ApiClient _apiClient;
+
+  ReportsService(this._apiClient);
+
+  String resolvePhotoUrl(String photoPath) => _apiClient.resolveUrl(photoPath);
+
+  Future<List<CategoryItem>> getCategories() async {
+    final data = await _apiClient.get('/api/categories');
+    final list = data as List<dynamic>;
+    return list
+        .map((item) => CategoryItem.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<List<ReportItem>> getReports({
+    String? search,
+    int? categoryId,
+    String? status,
+    bool hideResolved = false,
+    String sort = 'newest',
+  }) async {
+    final params = <String, dynamic>{
+      'hideResolved': hideResolved,
+      'sort': sort,
+    };
+    if (search != null && search.trim().isNotEmpty) {
+      params['search'] = search.trim();
+    }
+    if (categoryId != null) {
+      params['categoryId'] = categoryId;
+    }
+    if (status != null && status.isNotEmpty) {
+      params['status'] = status;
+    }
+
+    final data = await _apiClient.get('/api/reports', queryParameters: params);
+    final list = data as List<dynamic>;
+    return list
+        .map((item) => ReportItem.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<String> uploadPhoto({
+    required Uint8List bytes,
+    required String fileName,
+    String? contentType,
+  }) async {
+    final data = await _apiClient.postMultipart(
+      '/api/photos',
+      bytes: bytes,
+      fileName: fileName,
+      contentType: contentType,
+    );
+    final map = data as Map<String, dynamic>;
+    return map['photoPath'] as String;
+  }
+
+  Future<CreateReportResult> createReport({
+    required int categoryId,
+    required String description,
+    required int severity,
+    required double latitude,
+    required double longitude,
+    String? photoPath,
+    bool forceCreate = false,
+  }) async {
+    try {
+      final data = await _apiClient.post(
+        '/api/reports',
+        data: {
+          'categoryId': categoryId,
+          'description': description.trim(),
+          'severity': severity,
+          'latitude': double.parse(latitude.toStringAsFixed(6)),
+          'longitude': double.parse(longitude.toStringAsFixed(6)),
+          'photoPath': photoPath,
+          'forceCreate': forceCreate,
+        },
+      );
+      return CreateReportResult.fromJson(data as Map<String, dynamic>);
+    } on ApiException catch (e) {
+      if (e.statusCode == 409 &&
+          e.code == 'NEARBY_DUPLICATE_WARNING' &&
+          e.responseData != null) {
+        final nearby = e.responseData!['nearbyReport'] as Map<String, dynamic>?;
+        if (nearby != null) {
+          throw DuplicateWarningException(
+            NearbyDuplicateWarning(
+              message: e.message,
+              report: ReportItem.fromJson(
+                nearby['report'] as Map<String, dynamic>,
+              ),
+              distanceMeters: (nearby['distanceMeters'] as num).toDouble(),
+            ),
+          );
+        }
+      }
+      rethrow;
+    }
+  }
+
+  Future<CreateReportResult> confirmReport(int reportId) async {
+    final data = await _apiClient.post('/api/reports/$reportId/confirm');
+    return CreateReportResult.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<CitizenProfile> getProfile() async {
+    final data = await _apiClient.get('/api/profile');
+    return CitizenProfile.fromJson(data as Map<String, dynamic>);
+  }
+}
