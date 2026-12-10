@@ -207,3 +207,137 @@ Serves a previously uploaded report photo with its detected `image/jpeg` or `ima
 #### Responses
 - **`200 OK`**: raw image bytes (`image/jpeg` or `image/png`)
 - **`404 Not Found`**: `NOT_FOUND` (invalid filename or photo does not exist)
+
+---
+
+## Sprint 2 Endpoints — Categories, Reporting, Proximity & Initial Profile
+
+### 7. `GET /api/categories` (`Authorize(Policy = "ActiveAccount")`)
+
+Returns all predefined report categories ordered by `id`.
+
+#### Response (`200 OK`)
+```json
+[
+  { "id": 1, "name": "Străzi / Alei / Trotuare / Poduri" },
+  { "id": 2, "name": "Iluminat public" }
+]
+```
+
+---
+
+### 8. `GET /api/reports` (`Authorize(Policy = "ActiveAccount")`)
+
+Lists non-deleted reports with optional query filters. **Strictly GDPR-anonymous**: reporter identity (`authorId`, `fullName`, `email`) is never returned.
+
+- **Query parameters**:
+  - `search`: substring match on `description` or `categoryName`
+  - `categoryId`: integer category filter
+  - `status`: `Registered` | `InReview` | `InProgress` | `Resolved` | `Rejected` | `Duplicate`
+  - `hideResolved`: `true` | `false` (default `false`)
+  - `sort`: `newest` (default) | `oldest`
+
+#### Response (`200 OK`)
+```json
+[
+  {
+    "id": 12,
+    "categoryId": 1,
+    "categoryName": "Străzi / Alei / Trotuare / Poduri",
+    "description": "Groapă periculoasă pe banda 1",
+    "severity": 4,
+    "latitude": 44.430000,
+    "longitude": 26.100000,
+    "photoPath": "/api/photos/9c3a7d8b5c2f4f2ea7f4a6b54f74a3a1.jpg",
+    "createdAt": "2026-12-10T10:00:00Z",
+    "status": "Registered",
+    "statusDate": "2026-12-10T10:00:00Z",
+    "confirmations": 1,
+    "denials": 0,
+    "heatScore": 45
+  }
+]
+```
+
+---
+
+### 9. `GET /api/reports/{id}` (`Authorize(Policy = "ActiveAccount")`)
+
+Returns a single GDPR-anonymous `ReportDto` or **`404 Not Found`** if missing/deleted.
+
+---
+
+### 10. `POST /api/reports` (`Authorize(Roles = "Citizen", Policy = "ActiveAccount")`)
+
+Creates a new report or handles spatial duplicate detection against open reports (`Registered`, `InReview`, `InProgress`) in the **same category** using Haversine distance:
+
+#### Request Body
+```json
+{
+  "categoryId": 1,
+  "description": "Groapă periculoasă pe banda 1",
+  "severity": 4,
+  "latitude": 44.430000,
+  "longitude": 26.100000,
+  "photoPath": "/api/photos/9c3a7d8b5c2f4f2ea7f4a6b54f74a3a1.jpg",
+  "forceCreate": false
+}
+```
+
+#### Proximity Rules & Responses
+- **`< 10m` from an open same-category report**:
+  - Another citizen's report not yet voted on → auto-confirms it and returns **`200 OK`** (`outcome: "AutoConfirmed"`, `+2 XP`):
+    ```json
+    {
+      "outcome": "AutoConfirmed",
+      "message": "Există deja o sesizare similară la mai puțin de 10m. Aceasta a fost confirmată automat!",
+      "report": { "...": "..." },
+      "currentXp": 12,
+      "currentLevel": 1,
+      "leveledUp": false
+    }
+    ```
+  - Own report (`DUPLICATE_OWN_REPORT`) or already voted (`ALREADY_CONFIRMED`) → **`409 Conflict`**.
+- **`10–50m` from an open same-category report (`forceCreate: false`)**:
+  - Returns **`409 Conflict`** (`NEARBY_DUPLICATE_WARNING`) for modal `E6`:
+    ```json
+    {
+      "code": "NEARBY_DUPLICATE_WARNING",
+      "message": "Există deja o sesizare similară la 24.5 m distanță. Doriți să o confirmați?",
+      "nearbyReport": {
+        "report": { "...": "..." },
+        "distanceMeters": 24.5
+      }
+    }
+    ```
+- **`> 50m` (or `10–50m` with `forceCreate: true`)**:
+  - Creates the report atomically via `usp_CreateReport` and returns **`201 Created`** (`outcome: "Created"`, `+10 XP`).
+- **Daily limit (> 5 reports/day)**: enforced by SQL trigger `50019` → **`400 Bad Request`** (`BUSINESS_RULE_VIOLATION`).
+
+---
+
+### 11. `POST /api/reports/{id}/confirm` (`Authorize(Roles = "Citizen", Policy = "ActiveAccount")`)
+
+Confirms an open report (used by modal `E6` **„Confirmă”** button). Returns **`200 OK`** with `CreateReportResponse` (`outcome: "Confirmed"`, updated XP/Level/LeveledUp).
+
+---
+
+### 12. `GET /api/profile` (`Authorize(Roles = "Citizen", Policy = "ActiveAccount")`)
+
+Returns the authenticated citizen's XP, Level, counts, and `"myReports"` list (initial Sprint 2 profile `E8`).
+
+#### Response (`200 OK`)
+```json
+{
+  "userId": 2,
+  "fullName": "Ion Popescu",
+  "email": "ion@example.com",
+  "xp": 30,
+  "level": 1,
+  "nextLevelXp": 100,
+  "createdReportsCount": 3,
+  "votesCount": 0,
+  "resolvedReportsCount": 0,
+  "myReports": [ { "...": "..." } ]
+}
+```
