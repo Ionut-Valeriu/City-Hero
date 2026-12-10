@@ -287,10 +287,12 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
 
     return RoleAppScaffold(
       title: 'Raportează o problemă (E5)',
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: ConstrainedBox(
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+            child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
             child: Form(
               key: _formKey,
@@ -624,6 +626,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
