@@ -1,0 +1,128 @@
+using System.Data;
+using CityHero.Data;
+using CityHero.Data.Entities;
+using CityHero.Data.Views;
+using CityHero.DTOs.Reports;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+
+namespace CityHero.Repositories;
+
+public class ReportRepository(CityHeroDbContext dbContext) : IReportRepository
+{
+    private static readonly string[] OpenStatuses = ["Registered", "InReview", "InProgress"];
+
+    public Task<List<ReportDetailView>> GetOpenByCategoryAsync(int categoryId, CancellationToken ct = default)
+    {
+        return dbContext.ReportDetails
+            .AsNoTracking()
+            .Where(r => r.CategoryId == categoryId && OpenStatuses.Contains(r.Status))
+            .ToListAsync(ct);
+    }
+
+    public async Task<ReportDetailView> CreateReportAsync(
+        int userId,
+        int categoryId,
+        string description,
+        byte severity,
+        decimal latitude,
+        decimal longitude,
+        string? photoPath,
+        CancellationToken ct = default)
+    {
+        var reportIdParam = new SqlParameter("@ReportId", SqlDbType.Int)
+        {
+            Direction = ParameterDirection.Output
+        };
+
+        await dbContext.Database.ExecuteSqlRawAsync(
+            "EXEC usp_CreateReport @UserId, @CategoryId, @Description, @Severity, @Latitude, @Longitude, @PhotoPath, @ReportId OUTPUT",
+            [
+                new SqlParameter("@UserId", SqlDbType.Int) { Value = userId },
+                new SqlParameter("@CategoryId", SqlDbType.Int) { Value = categoryId },
+                new SqlParameter("@Description", SqlDbType.NVarChar, 500) { Value = description },
+                new SqlParameter("@Severity", SqlDbType.TinyInt) { Value = severity },
+                new SqlParameter("@Latitude", SqlDbType.Decimal) { Precision = 9, Scale = 6, Value = latitude },
+                new SqlParameter("@Longitude", SqlDbType.Decimal) { Precision = 9, Scale = 6, Value = longitude },
+                new SqlParameter("@PhotoPath", SqlDbType.NVarChar, 255) { Value = (object?)photoPath ?? DBNull.Value },
+                reportIdParam
+            ],
+            ct);
+
+        var reportId = (int)reportIdParam.Value!;
+        return (await GetByIdAsync(reportId, ct))!;
+    }
+
+    public async Task AddConfirmActionAsync(int userId, int reportId, CancellationToken ct = default)
+    {
+        dbContext.Actions.Add(new ReportAction
+        {
+            UserId = userId,
+            ReportId = reportId,
+            Type = "Confirm"
+        });
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    public Task<bool> HasUserVotedAsync(int userId, int reportId, CancellationToken ct = default)
+    {
+        return dbContext.Actions.AnyAsync(
+            a => a.UserId == userId && a.ReportId == reportId && (a.Type == "Confirm" || a.Type == "Deny"),
+            ct);
+    }
+
+    public Task<List<ReportDetailView>> QueryAsync(ReportQueryParameters query, CancellationToken ct = default)
+    {
+        IQueryable<ReportDetailView> q = dbContext.ReportDetails
+            .AsNoTracking()
+            .Where(r => r.Status != "Deleted");
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var term = query.Search.Trim();
+            q = q.Where(r => r.Description.Contains(term) || r.CategoryName.Contains(term));
+        }
+
+        if (query.CategoryId.HasValue)
+        {
+            q = q.Where(r => r.CategoryId == query.CategoryId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Status))
+        {
+            var status = query.Status.Trim();
+            q = q.Where(r => r.Status == status);
+        }
+
+        if (query.HideResolved)
+        {
+            q = q.Where(r => r.Status != "Resolved");
+        }
+
+        var sort = query.Sort?.Trim().ToLowerInvariant();
+        q = sort switch
+        {
+            "oldest" => q.OrderBy(r => r.CreatedAt).ThenBy(r => r.Id),
+            _ => q.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
+        };
+
+        return q.ToListAsync(ct);
+    }
+
+    public Task<ReportDetailView?> GetByIdAsync(int reportId, CancellationToken ct = default)
+    {
+        return dbContext.ReportDetails
+            .AsNoTracking()
+            .FirstOrDefaultAsync(r => r.Id == reportId && r.Status != "Deleted", ct);
+    }
+
+    public Task<List<ReportDetailView>> GetByAuthorAsync(int authorId, CancellationToken ct = default)
+    {
+        return dbContext.ReportDetails
+            .AsNoTracking()
+            .Where(r => r.AuthorId == authorId && r.Status != "Deleted")
+            .OrderByDescending(r => r.CreatedAt)
+            .ThenByDescending(r => r.Id)
+            .ToListAsync(ct);
+    }
+}
