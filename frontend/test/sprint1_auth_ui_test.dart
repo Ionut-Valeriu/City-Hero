@@ -3,6 +3,8 @@ import 'package:cityhero_frontend/core/auth/auth_provider.dart';
 import 'package:cityhero_frontend/core/auth/auth_service.dart';
 import 'package:cityhero_frontend/core/network/api_client.dart';
 import 'package:cityhero_frontend/features/admin/services/admin_members_service.dart';
+import 'package:cityhero_frontend/features/citizen/models/report_models.dart';
+import 'package:cityhero_frontend/features/citizen/services/reports_service.dart';
 import 'package:cityhero_frontend/main.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -91,6 +93,39 @@ class _FakeAdminMembersService extends AdminMembersService {
     rejectedIds.add(userId);
     members.removeWhere((m) => m.userId == userId);
   }
+}
+
+class _StubReportsService extends ReportsService {
+  _StubReportsService(super.apiClient);
+
+  @override
+  Future<List<CategoryItem>> getCategories() async => const [
+        CategoryItem(id: 1, name: 'Iluminat public'),
+      ];
+
+  @override
+  Future<List<ReportItem>> getReports({
+    String? search,
+    int? categoryId,
+    String? status,
+    bool hideResolved = false,
+    String sort = 'newest',
+  }) async =>
+      const [];
+
+  @override
+  Future<CitizenProfile> getProfile() async => const CitizenProfile(
+        userId: 2,
+        fullName: 'Ion Popescu',
+        email: 'ion@test.ro',
+        xp: 0,
+        level: 1,
+        nextLevelXp: 100,
+        createdReportsCount: 0,
+        votesCount: 0,
+        resolvedReportsCount: 0,
+        myReports: [],
+      );
 }
 
 void main() {
@@ -227,6 +262,8 @@ void main() {
         apiClient: apiClient,
         authService: authService,
         authProvider: authProvider,
+        reportsService: _StubReportsService(apiClient),
+        disableNetworkTiles: true,
       ),
     );
     await tester.pumpAndSettle();
@@ -236,7 +273,7 @@ void main() {
     await tester.tap(find.byKey(const Key('login_submit_button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Hartă (E3)'), findsOneWidget);
+    expect(find.byKey(const Key('citizen_flutter_map')), findsOneWidget);
     expect(find.byKey(const Key('global_logout_button')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('global_logout_button')));
