@@ -13,10 +13,13 @@ Future<DuplicateDecision> showDuplicateWarningDialog(
 }) async {
   final result = await showDialog<DuplicateDecision>(
     context: context,
-    barrierDismissible: false,
+    barrierDismissible: true,
     builder: (ctx) {
       final theme = Theme.of(ctx);
       final r = warning.report;
+      final screenWidth = MediaQuery.sizeOf(ctx).width;
+      final dialogWidth = (screenWidth - 80).clamp(260.0, 420.0);
+
       return AlertDialog(
         key: const Key('duplicate_warning_dialog'),
         icon: Icon(
@@ -25,8 +28,8 @@ Future<DuplicateDecision> showDuplicateWarningDialog(
           color: theme.colorScheme.error,
         ),
         title: const Text('Sesizare similară în apropiere'),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
+        content: SizedBox(
+          width: dialogWidth,
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -73,12 +76,15 @@ Future<DuplicateDecision> showDuplicateWarningDialog(
                           const SizedBox(height: 10),
                           ClipRRect(
                             borderRadius: BorderRadius.circular(8),
-                            child: Image.network(
-                              photoUrl,
+                            child: SizedBox(
                               height: 140,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                              width: dialogWidth - 32,
+                              child: Image.network(
+                                photoUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) =>
+                                    const SizedBox.shrink(),
+                              ),
                             ),
                           ),
                         ],

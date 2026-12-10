@@ -126,6 +126,7 @@ ReportItem _sampleReport({
   int id = 1,
   String description = 'Groapă mare pe strada principală',
   String status = 'Registered',
+  String? photoPath,
 }) {
   return ReportItem(
     id: id,
@@ -135,6 +136,7 @@ ReportItem _sampleReport({
     severity: 4,
     latitude: 44.4268,
     longitude: 26.1025,
+    photoPath: photoPath,
     createdAt: DateTime(2026, 12, 10, 10, 0),
     status: status,
     statusDate: DateTime(2026, 12, 10, 10, 0),
@@ -203,8 +205,10 @@ void main() {
     await tester.pumpWidget(_buildCitizenApp(fakeReports));
     await tester.pumpAndSettle();
 
-    // E3 Map renders both pins initially
+    // E3 Map renders both pins and zoom controls initially
     expect(find.byKey(const Key('citizen_flutter_map')), findsOneWidget);
+    expect(find.byKey(const Key('map_zoom_in_button')), findsOneWidget);
+    expect(find.byKey(const Key('map_zoom_out_button')), findsOneWidget);
     expect(find.byKey(const Key('map_pin_1')), findsOneWidget);
     expect(find.byKey(const Key('map_pin_2')), findsOneWidget);
 
@@ -231,7 +235,13 @@ void main() {
       categories: const [
         CategoryItem(id: 1, name: 'Străzi / Alei / Trotuare / Poduri'),
       ],
-      reports: [_sampleReport(id: 7, description: 'Groapă existentă la 24m')],
+      reports: [
+        _sampleReport(
+          id: 7,
+          description: 'Groapă existentă la 24m',
+          photoPath: '/api/photos/0123456789abcdef0123456789abcdef.jpg',
+        ),
+      ],
       profile: const CitizenProfile(
         userId: 2,
         fullName: 'Ion Cetățean',
@@ -253,6 +263,8 @@ void main() {
     // Open E5 via FAB
     await tester.tap(find.byKey(const Key('citizen_add_report_fab')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('e5_zoom_in_button')), findsOneWidget);
+    expect(find.byKey(const Key('e5_zoom_out_button')), findsOneWidget);
 
     // Validation check: short description (<10 chars)
     await tester.enterText(find.byKey(const Key('report_description_field')), 'scurt');

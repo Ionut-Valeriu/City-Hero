@@ -177,9 +177,9 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
 
     setState(() => _submitting = true);
     final reportsService = context.read<ReportsService>();
+    String? photoPath = uploadedPhotoPath;
 
     try {
-      var photoPath = uploadedPhotoPath;
       if (photoPath == null && _photoBytes != null && _photoFileName != null) {
         photoPath = await reportsService.uploadPhoto(
           bytes: _photoBytes!,
@@ -218,7 +218,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
       if (decision == DuplicateDecision.confirmExisting) {
         await _confirmNearby(dup.warning.report.id);
       } else if (decision == DuplicateDecision.createNew) {
-        await _submit(forceCreate: true, uploadedPhotoPath: uploadedPhotoPath);
+        await _submit(forceCreate: true, uploadedPhotoPath: photoPath);
       }
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -347,38 +347,92 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                   ),
                   const SizedBox(height: 8),
                   SizedBox(
-                    height: 220,
+                    height: 260,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: FlutterMap(
-                        key: const Key('report_picker_map'),
-                        mapController: _mapController,
-                        options: MapOptions(
-                          initialCenter: _selectedPoint,
-                          initialZoom: 15.0,
-                          onTap: (_, point) =>
-                              setState(() => _selectedPoint = point),
-                        ),
+                      child: Stack(
                         children: [
-                          if (!widget.disableNetworkTiles)
-                            TileLayer(
-                              urlTemplate:
-                                  'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                              userAgentPackageName: 'ro.cityhero.app',
-                            ),
-                          MarkerLayer(
-                            markers: [
-                              Marker(
-                                point: _selectedPoint,
-                                width: 42,
-                                height: 42,
-                                child: const Icon(
-                                  Icons.location_pin,
-                                  size: 42,
-                                  color: Colors.red,
-                                ),
+                          RepaintBoundary(
+                            child: FlutterMap(
+                              key: const Key('report_picker_map'),
+                              mapController: _mapController,
+                              options: MapOptions(
+                                initialCenter: _selectedPoint,
+                                initialZoom: 16.0,
+                                minZoom: 5.0,
+                                maxZoom: 19.0,
+                                onTap: (_, point) =>
+                                    setState(() => _selectedPoint = point),
                               ),
-                            ],
+                              children: [
+                                if (!widget.disableNetworkTiles)
+                                  TileLayer(
+                                    urlTemplate:
+                                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                    userAgentPackageName: 'ro.cityhero.app',
+                                    maxNativeZoom: 19,
+                                  ),
+                                MarkerLayer(
+                                  markers: [
+                                    Marker(
+                                      point: _selectedPoint,
+                                      width: 42,
+                                      height: 42,
+                                      child: const Icon(
+                                        Icons.location_pin,
+                                        size: 42,
+                                        color: Colors.red,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          Positioned(
+                            right: 8,
+                            top: 8,
+                            child: Column(
+                              children: [
+                                IconButton.filledTonal(
+                                  key: const Key('e5_zoom_in_button'),
+                                  tooltip: 'Apropie (Zoom +)',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () {
+                                    final cam = _mapController.camera;
+                                    _mapController.move(
+                                      cam.center,
+                                      (cam.zoom + 1.0).clamp(5.0, 19.0),
+                                    );
+                                  },
+                                  icon: const Icon(Icons.add),
+                                ),
+                                const SizedBox(height: 4),
+                                IconButton.filledTonal(
+                                  key: const Key('e5_zoom_out_button'),
+                                  tooltip: 'Depărtează (Zoom -)',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () {
+                                    final cam = _mapController.camera;
+                                    _mapController.move(
+                                      cam.center,
+                                      (cam.zoom - 1.0).clamp(5.0, 19.0),
+                                    );
+                                  },
+                                  icon: const Icon(Icons.remove),
+                                ),
+                                const SizedBox(height: 4),
+                                IconButton.filledTonal(
+                                  tooltip: 'Centrează pe pin',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => _mapController.move(
+                                    _selectedPoint,
+                                    _mapController.camera.zoom,
+                                  ),
+                                  icon: const Icon(Icons.center_focus_strong),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),

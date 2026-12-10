@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../models/report_models.dart';
 import '../widgets/report_preview_sheet.dart';
 
-/// Screen E3 — Hartă interactivă cu pin-uri OpenStreetMap, căutare și filtre.
-class CitizenMapTab extends StatelessWidget {
+/// Screen E3 — Hartă interactivă cu pin-uri OpenStreetMap, căutare, filtre și controale Zoom.
+class CitizenMapTab extends StatefulWidget {
   static const LatLng defaultCenter = LatLng(44.4268, 26.1025);
 
   final List<ReportItem> reports;
@@ -43,11 +43,29 @@ class CitizenMapTab extends StatelessWidget {
   });
 
   @override
+  State<CitizenMapTab> createState() => _CitizenMapTabState();
+}
+
+class _CitizenMapTabState extends State<CitizenMapTab> {
+  final _mapController = MapController();
+
+  @override
+  void dispose() {
+    _mapController.dispose();
+    super.dispose();
+  }
+
+  void _zoomBy(double delta) {
+    final cam = _mapController.camera;
+    _mapController.move(cam.center, (cam.zoom + delta).clamp(5.0, 19.0));
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final initialCenter = reports.isNotEmpty
-        ? LatLng(reports.first.latitude, reports.first.longitude)
-        : defaultCenter;
+    final initialCenter = widget.reports.isNotEmpty
+        ? LatLng(widget.reports.first.latitude, widget.reports.first.longitude)
+        : CitizenMapTab.defaultCenter;
 
     return Column(
       children: [
@@ -60,29 +78,29 @@ class CitizenMapTab extends StatelessWidget {
                   Expanded(
                     child: TextField(
                       key: const Key('map_search_field'),
-                      controller: searchController,
+                      controller: widget.searchController,
                       decoration: InputDecoration(
                         hintText: 'Caută sesizări...',
                         prefixIcon: const Icon(Icons.search),
                         isDense: true,
                         border: const OutlineInputBorder(),
-                        suffixIcon: searchController.text.isNotEmpty
+                        suffixIcon: widget.searchController.text.isNotEmpty
                             ? IconButton(
                                 icon: const Icon(Icons.clear),
                                 onPressed: () {
-                                  searchController.clear();
-                                  onSearchSubmitted();
+                                  widget.searchController.clear();
+                                  widget.onSearchSubmitted();
                                 },
                               )
                             : null,
                       ),
-                      onSubmitted: (_) => onSearchSubmitted(),
+                      onSubmitted: (_) => widget.onSearchSubmitted(),
                     ),
                   ),
                   const SizedBox(width: 8),
                   IconButton.filledTonal(
                     tooltip: 'Caută / Reîncarcă',
-                    onPressed: onRefresh,
+                    onPressed: widget.onRefresh,
                     icon: const Icon(Icons.refresh_rounded),
                   ),
                 ],
@@ -94,26 +112,26 @@ class CitizenMapTab extends StatelessWidget {
                   children: [
                     DropdownButton<int?>(
                       key: const Key('map_category_filter'),
-                      value: selectedCategoryId,
+                      value: widget.selectedCategoryId,
                       hint: const Text('Toate categoriile'),
                       items: [
                         const DropdownMenuItem<int?>(
                           value: null,
                           child: Text('Toate categoriile'),
                         ),
-                        ...categories.map(
+                        ...widget.categories.map(
                           (c) => DropdownMenuItem<int?>(
                             value: c.id,
                             child: Text(c.name),
                           ),
                         ),
                       ],
-                      onChanged: onCategoryChanged,
+                      onChanged: widget.onCategoryChanged,
                     ),
                     const SizedBox(width: 12),
                     DropdownButton<String?>(
                       key: const Key('map_status_filter'),
-                      value: selectedStatus,
+                      value: widget.selectedStatus,
                       hint: const Text('Toate stările'),
                       items: const [
                         DropdownMenuItem<String?>(
@@ -137,14 +155,14 @@ class CitizenMapTab extends StatelessWidget {
                           child: Text('Rezolvată'),
                         ),
                       ],
-                      onChanged: onStatusChanged,
+                      onChanged: widget.onStatusChanged,
                     ),
                     const SizedBox(width: 12),
                     FilterChip(
                       key: const Key('hide_resolved_chip'),
                       label: const Text('Ascunde rezolvate'),
-                      selected: hideResolved,
-                      onSelected: onHideResolvedChanged,
+                      selected: widget.hideResolved,
+                      onSelected: widget.onHideResolvedChanged,
                     ),
                   ],
                 ),
@@ -152,55 +170,83 @@ class CitizenMapTab extends StatelessWidget {
             ],
           ),
         ),
-        if (errorMessage != null)
+        if (widget.errorMessage != null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             child: Text(
-              errorMessage!,
+              widget.errorMessage!,
               style: TextStyle(color: theme.colorScheme.error),
             ),
           ),
         Expanded(
           child: Stack(
             children: [
-              FlutterMap(
-                key: const Key('citizen_flutter_map'),
-                options: MapOptions(
-                  initialCenter: initialCenter,
-                  initialZoom: 13.0,
-                ),
-                children: [
-                  if (!disableNetworkTiles)
-                    TileLayer(
-                      urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'ro.cityhero.app',
-                    ),
-                  MarkerLayer(
-                    markers: reports.map((report) {
-                      return Marker(
-                        point: LatLng(report.latitude, report.longitude),
-                        width: 42,
-                        height: 42,
-                        child: GestureDetector(
-                          key: Key('map_pin_${report.id}'),
-                          onTap: () => showReportPreviewSheet(context, report),
-                          child: Tooltip(
-                            message:
-                                '${report.categoryName}: ${report.description}',
-                            child: Icon(
-                              Icons.location_pin,
-                              size: 40,
-                              color: pinColor(report),
+              RepaintBoundary(
+                child: FlutterMap(
+                  key: const Key('citizen_flutter_map'),
+                  mapController: _mapController,
+                  options: MapOptions(
+                    initialCenter: initialCenter,
+                    initialZoom: 13.0,
+                    minZoom: 5.0,
+                    maxZoom: 19.0,
+                  ),
+                  children: [
+                    if (!widget.disableNetworkTiles)
+                      TileLayer(
+                        urlTemplate:
+                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        userAgentPackageName: 'ro.cityhero.app',
+                        maxNativeZoom: 19,
+                      ),
+                    MarkerLayer(
+                      markers: widget.reports.map((report) {
+                        return Marker(
+                          point: LatLng(report.latitude, report.longitude),
+                          width: 42,
+                          height: 42,
+                          child: GestureDetector(
+                            key: Key('map_pin_${report.id}'),
+                            onTap: () =>
+                                showReportPreviewSheet(context, report),
+                            child: Tooltip(
+                              message:
+                                  '${report.categoryName}: ${report.description}',
+                              child: Icon(
+                                Icons.location_pin,
+                                size: 40,
+                                color: pinColor(report),
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
               ),
-              if (isLoading)
+              Positioned(
+                right: 12,
+                top: 12,
+                child: Column(
+                  children: [
+                    IconButton.filledTonal(
+                      key: const Key('map_zoom_in_button'),
+                      tooltip: 'Apropie (Zoom +)',
+                      onPressed: () => _zoomBy(1.0),
+                      icon: const Icon(Icons.add),
+                    ),
+                    const SizedBox(height: 6),
+                    IconButton.filledTonal(
+                      key: const Key('map_zoom_out_button'),
+                      tooltip: 'Depărtează (Zoom -)',
+                      onPressed: () => _zoomBy(-1.0),
+                      icon: const Icon(Icons.remove),
+                    ),
+                  ],
+                ),
+              ),
+              if (widget.isLoading)
                 const Positioned(
                   top: 8,
                   left: 0,
@@ -234,7 +280,7 @@ class CitizenMapTab extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     child: Text(
-                      '${reports.length} sesizări pe hartă',
+                      '${widget.reports.length} sesizări pe hartă',
                       style: theme.textTheme.labelMedium,
                     ),
                   ),
