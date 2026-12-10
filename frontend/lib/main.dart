@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'core/auth/auth_provider.dart';
@@ -8,6 +8,7 @@ import 'core/config/app_config.dart';
 import 'core/network/api_client.dart';
 import 'core/router/app_router.dart';
 import 'features/admin/services/admin_members_service.dart';
+import 'features/citizen/services/reports_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +20,8 @@ class CityHeroApp extends StatefulWidget {
   final AuthService? authService;
   final AuthProvider? authProvider;
   final AdminMembersService? adminMembersService;
+  final ReportsService? reportsService;
+  final bool disableNetworkTiles;
 
   const CityHeroApp({
     super.key,
@@ -26,6 +29,8 @@ class CityHeroApp extends StatefulWidget {
     this.authService,
     this.authProvider,
     this.adminMembersService,
+    this.reportsService,
+    this.disableNetworkTiles = false,
   });
 
   @override
@@ -37,6 +42,7 @@ class _CityHeroAppState extends State<CityHeroApp> {
   late final AuthService _authService;
   late final AuthProvider _authProvider;
   late final AdminMembersService _adminMembersService;
+  late final ReportsService _reportsService;
   late final GoRouter _router;
 
   @override
@@ -48,7 +54,11 @@ class _CityHeroAppState extends State<CityHeroApp> {
         AuthProvider(apiClient: _apiClient, authService: _authService);
     _adminMembersService =
         widget.adminMembersService ?? AdminMembersService(_apiClient);
-    _router = createAppRouter(_authProvider);
+    _reportsService = widget.reportsService ?? ReportsService(_apiClient);
+    _router = createAppRouter(
+      _authProvider,
+      disableNetworkTiles: widget.disableNetworkTiles,
+    );
     _authProvider.initialize();
   }
 
@@ -67,6 +77,7 @@ class _CityHeroAppState extends State<CityHeroApp> {
       providers: [
         Provider<ApiClient>.value(value: _apiClient),
         Provider<AdminMembersService>.value(value: _adminMembersService),
+        Provider<ReportsService>.value(value: _reportsService),
         ChangeNotifierProvider<AuthProvider>.value(value: _authProvider),
       ],
       child: MaterialApp.router(

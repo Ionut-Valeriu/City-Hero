@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth_models.dart';
 import '../auth/auth_provider.dart';
@@ -8,8 +8,12 @@ import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/register_screen.dart';
 import '../../features/authority/screens/authority_home_shell.dart';
 import '../../features/citizen/screens/citizen_home_shell.dart';
+import '../../features/citizen/screens/report_issue_screen.dart';
 
-GoRouter createAppRouter(AuthProvider authProvider) {
+GoRouter createAppRouter(
+  AuthProvider authProvider, {
+  bool disableNetworkTiles = false,
+}) {
   return GoRouter(
     initialLocation: '/login',
     refreshListenable: authProvider,
@@ -57,7 +61,15 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       ),
       GoRoute(
         path: '/citizen',
-        builder: (context, state) => const CitizenHomeShell(),
+        builder: (context, state) => CitizenHomeShell(
+          disableNetworkTiles: disableNetworkTiles,
+        ),
+      ),
+      GoRoute(
+        path: '/citizen/report',
+        builder: (context, state) => ReportIssueScreen(
+          disableNetworkTiles: disableNetworkTiles,
+        ),
       ),
       GoRoute(
         path: '/authority',
