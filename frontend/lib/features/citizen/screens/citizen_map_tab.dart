@@ -198,6 +198,7 @@ class _CitizenMapTabState extends State<CitizenMapTab> {
                             'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                         userAgentPackageName: 'ro.cityhero.app',
                         maxNativeZoom: 19,
+                        panBuffer: 0,
                       ),
                     MarkerLayer(
                       markers: widget.reports.map((report) {
@@ -265,7 +266,12 @@ class _CitizenMapTabState extends State<CitizenMapTab> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             ),
                             SizedBox(width: 8),
-                            Text('Se încarcă sesizările...'),
+                            Flexible(
+                              child: Text(
+                                'Se încarcă sesizările...',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                           ],
                         ),
                       ),

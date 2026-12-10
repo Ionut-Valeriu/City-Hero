@@ -134,73 +134,72 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
   Widget build(BuildContext context) {
     const titles = ['Hartă (E3)', 'Listă sesizări (E4)', 'Profil (E8)'];
 
+    final activeBody = switch (_selectedTab) {
+      0 => CitizenMapTab(
+          reports: _reports,
+          categories: _categories,
+          isLoading: _loadingReports,
+          errorMessage: _reportsError,
+          searchController: _searchController,
+          selectedCategoryId: _selectedCategoryId,
+          selectedStatus: _selectedStatus,
+          hideResolved: _hideResolved,
+          disableNetworkTiles: widget.disableNetworkTiles,
+          onCategoryChanged: (v) {
+            setState(() => _selectedCategoryId = v);
+            _loadReports();
+          },
+          onStatusChanged: (v) {
+            setState(() => _selectedStatus = v);
+            _loadReports();
+          },
+          onHideResolvedChanged: (v) {
+            setState(() => _hideResolved = v);
+            _loadReports();
+          },
+          onSearchSubmitted: _loadReports,
+          onRefresh: _loadReports,
+        ),
+      1 => CitizenReportsListTab(
+          reports: _reports,
+          categories: _categories,
+          isLoading: _loadingReports,
+          errorMessage: _reportsError,
+          searchController: _searchController,
+          selectedCategoryId: _selectedCategoryId,
+          selectedStatus: _selectedStatus,
+          hideResolved: _hideResolved,
+          sortOrder: _sortOrder,
+          onCategoryChanged: (v) {
+            setState(() => _selectedCategoryId = v);
+            _loadReports();
+          },
+          onStatusChanged: (v) {
+            setState(() => _selectedStatus = v);
+            _loadReports();
+          },
+          onHideResolvedChanged: (v) {
+            setState(() => _hideResolved = v);
+            _loadReports();
+          },
+          onSortChanged: (v) {
+            setState(() => _sortOrder = v);
+            _loadReports();
+          },
+          onSearchSubmitted: _loadReports,
+          onRefresh: _loadReports,
+        ),
+      _ => CitizenProfileTab(
+          profile: _profile,
+          isLoading: _loadingProfile,
+          errorMessage: _profileError,
+          onRefresh: _loadProfile,
+        ),
+    };
+
     return RoleAppScaffold(
       title: 'CityHero — ${titles[_selectedTab]}',
-      body: IndexedStack(
-        index: _selectedTab,
-        children: [
-          CitizenMapTab(
-            reports: _reports,
-            categories: _categories,
-            isLoading: _loadingReports,
-            errorMessage: _reportsError,
-            searchController: _searchController,
-            selectedCategoryId: _selectedCategoryId,
-            selectedStatus: _selectedStatus,
-            hideResolved: _hideResolved,
-            disableNetworkTiles: widget.disableNetworkTiles,
-            onCategoryChanged: (v) {
-              setState(() => _selectedCategoryId = v);
-              _loadReports();
-            },
-            onStatusChanged: (v) {
-              setState(() => _selectedStatus = v);
-              _loadReports();
-            },
-            onHideResolvedChanged: (v) {
-              setState(() => _hideResolved = v);
-              _loadReports();
-            },
-            onSearchSubmitted: _loadReports,
-            onRefresh: _loadReports,
-          ),
-          CitizenReportsListTab(
-            reports: _reports,
-            categories: _categories,
-            isLoading: _loadingReports,
-            errorMessage: _reportsError,
-            searchController: _searchController,
-            selectedCategoryId: _selectedCategoryId,
-            selectedStatus: _selectedStatus,
-            hideResolved: _hideResolved,
-            sortOrder: _sortOrder,
-            onCategoryChanged: (v) {
-              setState(() => _selectedCategoryId = v);
-              _loadReports();
-            },
-            onStatusChanged: (v) {
-              setState(() => _selectedStatus = v);
-              _loadReports();
-            },
-            onHideResolvedChanged: (v) {
-              setState(() => _hideResolved = v);
-              _loadReports();
-            },
-            onSortChanged: (v) {
-              setState(() => _sortOrder = v);
-              _loadReports();
-            },
-            onSearchSubmitted: _loadReports,
-            onRefresh: _loadReports,
-          ),
-          CitizenProfileTab(
-            profile: _profile,
-            isLoading: _loadingProfile,
-            errorMessage: _profileError,
-            onRefresh: _loadProfile,
-          ),
-        ],
-      ),
+      body: activeBody,
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('citizen_add_report_fab'),
         onPressed: _openReportIssueScreen,

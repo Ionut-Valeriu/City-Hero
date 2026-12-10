@@ -225,6 +225,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('report_list_card_1')), findsOneWidget);
     expect(find.text('Groapă deschisă pe bulevard'), findsOneWidget);
+
+    // Tap report card -> preview sheet opens with explicit close button
+    await tester.tap(find.byKey(const Key('report_list_card_1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('preview_close_button')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('preview_close_button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('preview_close_button')), findsNothing);
+  });
+
+  testWidgets('Mobile 400x834 layout renders AppBar cleanly without overflow',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 834);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final apiClient = ApiClient(baseUrl: 'http://localhost:8080');
+    final fakeReports = _FakeReportsService(
+      apiClient,
+      categories: const [CategoryItem(id: 1, name: 'Iluminat public')],
+      reports: [_sampleReport(id: 1)],
+      profile: const CitizenProfile(
+        userId: 2,
+        fullName: 'Ion Cetățean',
+        email: 'ion@test.ro',
+        xp: 10,
+        level: 1,
+        nextLevelXp: 100,
+        createdReportsCount: 1,
+        votesCount: 0,
+        resolvedReportsCount: 0,
+        myReports: [],
+      ),
+    );
+
+    await tester.pumpWidget(_buildCitizenApp(fakeReports));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('global_logout_button')), findsOneWidget);
   });
 
   testWidgets('E5 validates description, shows E6 duplicate modal, and handles Confirmă + Level-up alert',

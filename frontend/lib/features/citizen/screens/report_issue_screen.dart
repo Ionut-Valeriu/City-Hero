@@ -289,7 +289,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
       title: 'Raportează o problemă (E5)',
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
             child: Form(
@@ -300,7 +300,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                   if (_errorMessage != null) ...[
                     Container(
                       key: const Key('report_error_banner'),
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         color: theme.colorScheme.errorContainer,
                         borderRadius: BorderRadius.circular(8),
@@ -310,16 +310,16 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                         style: TextStyle(color: theme.colorScheme.onErrorContainer),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 10),
                   ],
                   // 1. Location picker (GPS + manual map tap)
                   Text(
                     '1. Locația problemei (GPS sau apasă pe hartă)',
-                    style: theme.textTheme.titleMedium?.copyWith(
+                    style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
                       Expanded(
@@ -340,14 +340,14 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                                 height: 16,
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               )
-                            : const Icon(Icons.my_location_rounded),
+                            : const Icon(Icons.my_location_rounded, size: 18),
                         label: const Text('Preia GPS'),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   SizedBox(
-                    height: 260,
+                    height: 200,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: Stack(
@@ -371,6 +371,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                                         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                                     userAgentPackageName: 'ro.cityhero.app',
                                     maxNativeZoom: 19,
+                                    panBuffer: 0,
                                   ),
                                 MarkerLayer(
                                   markers: [
@@ -438,21 +439,22 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 12),
                   // 2. Category
                   Text(
                     '2. Categorie',
-                    style: theme.textTheme.titleMedium?.copyWith(
+                    style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   _loadingCategories
                       ? const LinearProgressIndicator()
                       : DropdownButtonFormField<int>(
                           key: const Key('report_category_dropdown'),
                           initialValue: _selectedCategoryId,
                           decoration: const InputDecoration(
+                            isDense: true,
                             border: OutlineInputBorder(),
                             prefixIcon: Icon(Icons.category_outlined),
                           ),
@@ -470,22 +472,23 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                           validator: (v) =>
                               v == null ? 'Selectați o categorie.' : null,
                         ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 12),
                   // 3. Severity (1..5)
                   Text(
                     '3. Gravitate (1–5)',
-                    style: theme.textTheme.titleMedium?.copyWith(
+                    style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: 6,
+                    runSpacing: 6,
                     children: List.generate(5, (idx) {
                       final sev = idx + 1;
                       return ChoiceChip(
                         key: Key('severity_chip_$sev'),
+                        visualDensity: VisualDensity.compact,
                         label: Text(severityLabelRo(sev)),
                         selected: _severity == sev,
                         onSelected: _submitting
@@ -494,21 +497,22 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                       );
                     }),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 12),
                   // 4. Description
                   Text(
                     '4. Descriere (10–500 caractere)',
-                    style: theme.textTheme.titleMedium?.copyWith(
+                    style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   TextFormField(
                     key: const Key('report_description_field'),
                     controller: _descriptionController,
-                    maxLines: 4,
+                    maxLines: 3,
                     maxLength: 500,
                     decoration: const InputDecoration(
+                      isDense: true,
                       hintText:
                           'Descrieți pe scurt problema observată și reperele din zonă...',
                       border: OutlineInputBorder(),
@@ -524,18 +528,18 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 8),
                   // 5. Photo upload (optional)
                   Text(
                     '5. Fotografie (opțional, JPG/PNG, max 5 MB)',
-                    style: theme.textTheme.titleMedium?.copyWith(
+                    style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Wrap(
                     spacing: 10,
-                    runSpacing: 8,
+                    runSpacing: 6,
                     children: [
                       if (!kIsWeb)
                         OutlinedButton.icon(
@@ -568,18 +572,18 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                     ],
                   ),
                   if (_photoBytes != null) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(10),
                       child: Image.memory(
                         _photoBytes!,
-                        height: 180,
+                        height: 150,
                         width: double.infinity,
                         fit: BoxFit.cover,
                       ),
                     ),
                   ],
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 14),
                   Row(
                     children: [
                       Expanded(

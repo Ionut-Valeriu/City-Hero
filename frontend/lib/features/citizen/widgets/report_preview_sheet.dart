@@ -62,6 +62,13 @@ Future<void> showReportPreviewSheet(BuildContext context, ReportItem report) {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
+                  const SizedBox(width: 4),
+                  IconButton(
+                    key: const Key('preview_close_button'),
+                    tooltip: 'Închide',
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
                 ],
               ),
               const SizedBox(height: 8),
