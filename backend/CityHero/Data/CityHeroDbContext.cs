@@ -1,4 +1,5 @@
 using CityHero.Data.Entities;
+using CityHero.Data.Views;
 using Microsoft.EntityFrameworkCore;
 
 namespace CityHero.Data;
@@ -13,6 +14,9 @@ public class CityHeroDbContext(DbContextOptions<CityHeroDbContext> options) : Db
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Report> Reports => Set<Report>();
     public DbSet<ReportAction> Actions => Set<ReportAction>();
+
+    public DbSet<ReportDetailView> ReportDetails => Set<ReportDetailView>();
+    public DbSet<UserScoreView> UserScores => Set<UserScoreView>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -253,6 +257,20 @@ public class CityHeroDbContext(DbContextOptions<CityHeroDbContext> options) : Db
                 .WithMany(r => r.Actions)
                 .HasForeignKey(a => a.ReportId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ReportDetailView>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToView("vReportDetails");
+            entity.Property(v => v.Latitude).HasColumnType("decimal(9,6)");
+            entity.Property(v => v.Longitude).HasColumnType("decimal(9,6)");
+        });
+
+        modelBuilder.Entity<UserScoreView>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToView("vUserScores");
         });
     }
 }
