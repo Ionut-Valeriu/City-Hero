@@ -261,9 +261,9 @@ public partial class ReportService(
             r.Latitude,
             r.Longitude,
             r.PhotoPath,
-            r.CreatedAt,
+            DateTime.SpecifyKind(r.CreatedAt, DateTimeKind.Utc),
             r.Status,
-            r.StatusDate,
+            DateTime.SpecifyKind(r.StatusDate, DateTimeKind.Utc),
             r.Confirmations,
             r.Denials,
             r.HeatScore);

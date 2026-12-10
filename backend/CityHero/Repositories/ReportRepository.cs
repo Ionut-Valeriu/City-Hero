@@ -79,8 +79,14 @@ public class ReportRepository(CityHeroDbContext dbContext) : IReportRepository
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var term = query.Search.Trim();
-            q = q.Where(r => r.Description.Contains(term) || r.CategoryName.Contains(term));
+            var term = query.Search.Trim()
+                .Replace("[", "[[]")
+                .Replace("%", "[%]")
+                .Replace("_", "[_]");
+            var pattern = $"%{term}%";
+            q = q.Where(r =>
+                EF.Functions.Like(EF.Functions.Collate(r.Description, "Latin1_General_100_CI_AI"), pattern) ||
+                EF.Functions.Like(EF.Functions.Collate(r.CategoryName, "Latin1_General_100_CI_AI"), pattern));
         }
 
         if (query.CategoryId.HasValue)

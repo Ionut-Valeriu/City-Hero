@@ -101,8 +101,8 @@ public class Sprint2ReportsAndProfileE2ETests : IAsyncLifetime
         Assert.Equal(1, createdBody.CurrentLevel);
         var report1Id = createdBody.Report.Id;
 
-        // 4. GET /api/reports enforces GDPR anonymity (never leaks reporter name, email, or authorId)
-        using (var listReq = new HttpRequestMessage(HttpMethod.Get, $"/api/reports?search=adâncă&categoryId={catId}&hideResolved=true"))
+        // 4. GET /api/reports enforces GDPR anonymity, accent-insensitive search ("adanca" -> "adâncă"), and UTC timestamps ("Z")
+        using (var listReq = new HttpRequestMessage(HttpMethod.Get, $"/api/reports?search=adanca&categoryId={catId}&hideResolved=true"))
         {
             listReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", c2.Token);
             var listResp = await client.SendAsync(listReq);
@@ -113,6 +113,11 @@ public class Sprint2ReportsAndProfileE2ETests : IAsyncLifetime
             Assert.DoesNotContain("Elena Reporter", rawJson, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("elena.s2@test.local", rawJson, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("authorId", rawJson, StringComparison.OrdinalIgnoreCase);
+
+            var parsedList = JsonSerializer.Deserialize<List<ReportDto>>(rawJson, JsonOpts);
+            Assert.NotNull(parsedList);
+            Assert.Contains(parsedList!, r => r.Id == report1Id);
+            Assert.All(parsedList!, r => Assert.Equal(DateTimeKind.Utc, r.CreatedAt.Kind));
         }
 
         // 5. Citizen 2 submits within <10m (~5.5m) -> 200 OK AutoConfirmed (+2 XP)
