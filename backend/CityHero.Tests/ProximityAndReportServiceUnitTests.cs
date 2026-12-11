@@ -247,12 +247,22 @@ public class ProximityAndReportServiceUnitTests
             return Task.FromResult(r);
         }
 
-        public Task AddConfirmActionAsync(int userId, int reportId, CancellationToken ct = default)
+        public Task AddConfirmActionAsync(int userId, int reportId, CancellationToken ct = default) =>
+            AddVoteActionAsync(userId, reportId, "Confirm", ct);
+
+        public Task AddVoteActionAsync(int userId, int reportId, string voteType, CancellationToken ct = default)
         {
             _votes.Add((userId, reportId));
             var r = _reports.Single(x => x.Id == reportId);
-            r.Confirmations++;
-            r.HeatScore += 5;
+            if (voteType == "Confirm")
+            {
+                r.Confirmations++;
+            }
+            else
+            {
+                r.Denials++;
+            }
+            r.HeatScore = Math.Max(0, r.Severity * 10 + (r.Confirmations - r.Denials) * 5);
             profileRepo.AddXp(userId, 2);
             return Task.CompletedTask;
         }
@@ -260,8 +270,25 @@ public class ProximityAndReportServiceUnitTests
         public Task<bool> HasUserVotedAsync(int userId, int reportId, CancellationToken ct = default) =>
             Task.FromResult(_votes.Contains((userId, reportId)));
 
+        public Task<string?> GetUserVoteAsync(int userId, int reportId, CancellationToken ct = default) =>
+            Task.FromResult<string?>(_votes.Contains((userId, reportId)) ? "Confirm" : null);
+
+        public Task AddStatusChangeActionAsync(int authorityUserId, int reportId, string newStatus, string note, CancellationToken ct = default)
+        {
+            var r = _reports.Single(x => x.Id == reportId);
+            r.Status = newStatus;
+            r.StatusDate = DateTime.UtcNow;
+            return Task.CompletedTask;
+        }
+
+        public Task<List<ReportHistoryView>> GetHistoryAsync(int reportId, CancellationToken ct = default) =>
+            Task.FromResult(new List<ReportHistoryView>());
+
         public Task<List<ReportDetailView>> QueryAsync(ReportQueryParameters query, CancellationToken ct = default) =>
             Task.FromResult(_reports.Where(r => r.Status != "Deleted").ToList());
+
+        public Task<int> CountAsync(ReportQueryParameters query, CancellationToken ct = default) =>
+            Task.FromResult(_reports.Count(r => r.Status != "Deleted"));
 
         public Task<ReportDetailView?> GetByIdAsync(int reportId, CancellationToken ct = default) =>
             Task.FromResult(_reports.FirstOrDefault(r => r.Id == reportId && r.Status != "Deleted"));
