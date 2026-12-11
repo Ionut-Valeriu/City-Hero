@@ -40,12 +40,14 @@ builder.Services.AddScoped<IInstitutionMemberRepository, InstitutionMemberReposi
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<IReportRepository, ReportRepository>();
 builder.Services.AddScoped<IProfileRepository, ProfileRepository>();
+builder.Services.AddScoped<ICityHealthRepository, CityHealthRepository>();
 builder.Services.AddSingleton<IPasswordService, PasswordService>();
 builder.Services.AddSingleton<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IAdminMemberService, AdminMemberService>();
 builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddScoped<IProfileService, ProfileService>();
+builder.Services.AddScoped<ICityHealthService, CityHealthService>();
 builder.Services.AddScoped<IAuthorizationHandler, ActiveAccountHandler>();
 builder.Services.AddPhotoStorageFeature(builder.Configuration);
 
@@ -103,7 +105,8 @@ builder.Services.AddCors(options =>
                 Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
                 (uri.Host == "localhost" || uri.Host == "127.0.0.1"))
             .AllowAnyHeader()
-            .AllowAnyMethod();
+            .AllowAnyMethod()
+            .WithExposedHeaders("X-Total-Count", "X-Page", "X-Page-Size");
     });
 });
 

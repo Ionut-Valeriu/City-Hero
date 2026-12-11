@@ -21,20 +21,42 @@ public class ReportsController(IReportService reportService) : ControllerBase
         [FromQuery] string? status,
         [FromQuery] bool hideResolved = false,
         [FromQuery] string? sort = "newest",
+        [FromQuery] int? page = null,
+        [FromQuery] int? pageSize = null,
         CancellationToken ct = default)
     {
-        var query = new ReportQueryParameters(search, categoryId, status, hideResolved, sort);
+        var query = new ReportQueryParameters(search, categoryId, status, hideResolved, sort, page, pageSize);
+
+        if (page.HasValue || pageSize.HasValue)
+        {
+            var paged = await reportService.GetPagedReportsAsync(query, ct);
+            Response.Headers["X-Total-Count"] = paged.TotalCount.ToString();
+            Response.Headers["X-Page"] = paged.Page.ToString();
+            Response.Headers["X-Page-Size"] = paged.PageSize.ToString();
+            return Ok(paged.Items);
+        }
+
         var reports = await reportService.GetReportsAsync(query, ct);
         return Ok(reports);
     }
 
     [HttpGet("{id:int}")]
-    [ProducesResponseType(typeof(ReportDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ReportDetailsDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ReportDto>> GetById(int id, CancellationToken ct)
+    public async Task<ActionResult<ReportDetailsDto>> GetById(int id, CancellationToken ct)
     {
-        var report = await reportService.GetReportByIdAsync(id, ct);
+        var userId = TryGetCurrentUserId();
+        var report = await reportService.GetReportDetailsAsync(id, userId, ct);
         return Ok(report);
+    }
+
+    [HttpGet("{id:int}/history")]
+    [ProducesResponseType(typeof(List<ReportHistoryItemDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<List<ReportHistoryItemDto>>> GetHistory(int id, CancellationToken ct)
+    {
+        var history = await reportService.GetReportHistoryAsync(id, ct);
+        return Ok(history);
     }
 
     [HttpPost]
@@ -61,6 +83,22 @@ public class ReportsController(IReportService reportService) : ControllerBase
         return Ok(result.SuccessBody);
     }
 
+    [HttpPost("{id:int}/votes")]
+    [Authorize(Roles = "Citizen", Policy = "ActiveAccount")]
+    [ProducesResponseType(typeof(CreateReportResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<CreateReportResponse>> Vote(
+        int id,
+        [FromBody] VoteReportRequest request,
+        CancellationToken ct)
+    {
+        var userId = GetCurrentUserId();
+        var response = await reportService.VoteReportAsync(userId, id, request, ct);
+        return Ok(response);
+    }
+
     [HttpPost("{id:int}/confirm")]
     [Authorize(Roles = "Citizen", Policy = "ActiveAccount")]
     [ProducesResponseType(typeof(CreateReportResponse), StatusCodes.Status200OK)]
@@ -74,14 +112,15 @@ public class ReportsController(IReportService reportService) : ControllerBase
         return Ok(response);
     }
 
-    private int GetCurrentUserId()
+    private int? TryGetCurrentUserId()
     {
         var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-        if (!int.TryParse(raw, out var userId))
-        {
-            throw new ApiException(StatusCodes.Status401Unauthorized, "UNAUTHORIZED", "Token invalid.");
-        }
+        return int.TryParse(raw, out var userId) ? userId : null;
+    }
 
-        return userId;
+    private int GetCurrentUserId()
+    {
+        return TryGetCurrentUserId()
+            ?? throw new ApiException(StatusCodes.Status401Unauthorized, "UNAUTHORIZED", "Token invalid.");
     }
 }
