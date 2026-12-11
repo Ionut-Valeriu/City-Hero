@@ -11,6 +11,9 @@ Future<UpdateReportStatusResult?> showUpdateStatusModal(
   BuildContext context, {
   required ReportDetails report,
 }) {
+  if (report.allowedNextStatuses.isEmpty) {
+    return Future<UpdateReportStatusResult?>.value(null);
+  }
   return showDialog<UpdateReportStatusResult>(
     context: context,
     barrierDismissible: false,

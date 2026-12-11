@@ -155,7 +155,6 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
       MaterialPageRoute(
         builder: (_) => ReportDetailsScreen(
           reportId: report.id,
-          initialReport: report,
           disableNetworkTiles: widget.disableNetworkTiles,
         ),
       ),
@@ -196,7 +195,14 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
             _loadReports();
           },
           onHideResolvedChanged: (v) {
-            setState(() => _hideResolved = v);
+            setState(() {
+              _hideResolved = v;
+              if (v &&
+                  _selectedStatus != null &&
+                  !isOpenReportStatus(_selectedStatus!)) {
+                _selectedStatus = null;
+              }
+            });
             _loadReports();
           },
           onSearchSubmitted: _loadReports,
@@ -230,7 +236,14 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
             _loadReports();
           },
           onHideResolvedChanged: (v) {
-            setState(() => _hideResolved = v);
+            setState(() {
+              _hideResolved = v;
+              if (v &&
+                  _selectedStatus != null &&
+                  !isOpenReportStatus(_selectedStatus!)) {
+                _selectedStatus = null;
+              }
+            });
             _loadReports();
           },
           onSortChanged: (v) {

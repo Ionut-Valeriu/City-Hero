@@ -108,11 +108,12 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
       final visibleItems = _hideResolved
           ? result.items.where((r) => isOpenReportStatus(r.status)).toList()
           : result.items;
+      final hiddenOnPage = result.items.length - visibleItems.length;
+      final adjustedTotal = (result.totalCount - hiddenOnPage)
+          .clamp(visibleItems.length, result.totalCount);
       setState(() {
         _reports = visibleItems;
-        _totalCount = _hideResolved && visibleItems.length != result.items.length
-            ? visibleItems.length
-            : result.totalCount;
+        _totalCount = adjustedTotal;
         _page = result.page;
         _totalPages = result.totalPages < 1 ? 1 : result.totalPages;
       });
@@ -135,7 +136,6 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
       MaterialPageRoute(
         builder: (_) => AuthorityReportDetailsScreen(
           reportId: report.id,
-          initialReport: report,
           disableNetworkTiles: widget.disableNetworkTiles,
         ),
       ),
@@ -394,7 +394,14 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
                   tooltip: 'Ascunde sesizările rezolvate, respinse și duplicate',
                   selected: _hideResolved,
                   onSelected: (v) {
-                    setState(() => _hideResolved = v);
+                    setState(() {
+                      _hideResolved = v;
+                      if (v &&
+                          _selectedStatus != null &&
+                          !isOpenReportStatus(_selectedStatus!)) {
+                        _selectedStatus = null;
+                      }
+                    });
                     _loadReports(targetPage: 1);
                   },
                 ),

@@ -213,7 +213,7 @@ class CitizenReportsListTab extends StatelessWidget {
                       : RefreshIndicator(
                           onRefresh: () async => onRefresh(),
                           child: ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(12, 6, 12, 84),
+                            padding: const EdgeInsets.fromLTRB(12, 6, 12, 96),
                             itemCount: reports.length,
                             separatorBuilder: (_, _) =>
                                 const SizedBox(height: 8),
@@ -303,40 +303,47 @@ class CitizenReportsListTab extends StatelessWidget {
                                                 overflow: TextOverflow.ellipsis,
                                               ),
                                               const SizedBox(height: 6),
-                                              Row(
-                                                children: [
-                                                  Expanded(
-                                                    child: Text(
-                                                      'Heat ${report.heatScore} • Gravitate ${report.severity}/5 • ${report.confirmations} confirmări • ${formatReportDate(report.createdAt)}',
-                                                      style: theme
-                                                          .textTheme.bodySmall
-                                                          ?.copyWith(
-                                                        color: theme.colorScheme
-                                                            .onSurfaceVariant,
+                                              Text(
+                                                'Heat ${report.heatScore} • Gravitate ${report.severity}/5 • ${report.confirmations} confirmări • ${formatReportDate(report.createdAt)}',
+                                                style: theme
+                                                    .textTheme.bodySmall
+                                                    ?.copyWith(
+                                                  color: theme.colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
+                                              ),
+                                              if (onOpenReportDetails !=
+                                                  null) ...[
+                                                const SizedBox(height: 4),
+                                                Align(
+                                                  alignment:
+                                                      Alignment.centerLeft,
+                                                  child: TextButton.icon(
+                                                    key: Key(
+                                                      'report_details_btn_${report.id}',
+                                                    ),
+                                                    onPressed: () =>
+                                                        onOpenReportDetails!(
+                                                      report,
+                                                    ),
+                                                    style: TextButton.styleFrom(
+                                                      visualDensity:
+                                                          VisualDensity.compact,
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                        horizontal: 8,
                                                       ),
+                                                    ),
+                                                    icon: const Icon(
+                                                      Icons.open_in_new_rounded,
+                                                      size: 16,
+                                                    ),
+                                                    label: const Text(
+                                                      'Detalii și vot',
                                                     ),
                                                   ),
-                                                  if (onOpenReportDetails !=
-                                                      null)
-                                                    TextButton(
-                                                      key: Key(
-                                                        'report_details_btn_${report.id}',
-                                                      ),
-                                                      onPressed: () =>
-                                                          onOpenReportDetails!(
-                                                        report,
-                                                      ),
-                                                      style: TextButton.styleFrom(
-                                                        visualDensity:
-                                                            VisualDensity
-                                                                .compact,
-                                                      ),
-                                                      child: const Text(
-                                                        'Detalii',
-                                                      ),
-                                                    ),
-                                                ],
-                                              ),
+                                                ),
+                                              ],
                                             ],
                                           ),
                                         ),

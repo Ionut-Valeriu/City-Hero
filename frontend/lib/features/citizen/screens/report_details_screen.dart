@@ -13,13 +13,11 @@ import '../widgets/report_preview_sheet.dart';
 /// Screen E7 — Detalii sesizare pentru cetățeni (GDPR-anonim, vot Confirmă/Infirmă, notă autoritate & istoric).
 class ReportDetailsScreen extends StatefulWidget {
   final int reportId;
-  final ReportItem? initialReport;
   final bool disableNetworkTiles;
 
   const ReportDetailsScreen({
     super.key,
     required this.reportId,
-    this.initialReport,
     this.disableNetworkTiles = false,
   });
 
