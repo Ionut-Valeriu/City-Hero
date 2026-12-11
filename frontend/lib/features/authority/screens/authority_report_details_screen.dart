@@ -14,13 +14,11 @@ import '../widgets/update_status_modal.dart';
 /// Screen E10 — Detalii sesizare pentru Autoritate (hartă, foto, Heat Score, istoric & buton E11).
 class AuthorityReportDetailsScreen extends StatefulWidget {
   final int reportId;
-  final ReportItem? initialReport;
   final bool disableNetworkTiles;
 
   const AuthorityReportDetailsScreen({
     super.key,
     required this.reportId,
-    this.initialReport,
     this.disableNetworkTiles = false,
   });
 
