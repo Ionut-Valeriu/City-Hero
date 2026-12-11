@@ -5,4 +5,6 @@ public record ReportQueryParameters(
     int? CategoryId = null,
     string? Status = null,
     bool HideResolved = false,
-    string? Sort = "newest");
+    string? Sort = "newest",
+    int? Page = null,
+    int? PageSize = null);
