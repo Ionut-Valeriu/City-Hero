@@ -7,7 +7,9 @@ import '../../features/admin/screens/admin_members_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/register_screen.dart';
 import '../../features/authority/screens/authority_home_shell.dart';
+import '../../features/authority/screens/authority_report_details_screen.dart';
 import '../../features/citizen/screens/citizen_home_shell.dart';
+import '../../features/citizen/screens/report_details_screen.dart';
 import '../../features/citizen/screens/report_issue_screen.dart';
 
 GoRouter createAppRouter(
@@ -72,8 +74,30 @@ GoRouter createAppRouter(
         ),
       ),
       GoRoute(
+        path: '/citizen/reports/:id',
+        builder: (context, state) {
+          final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
+          return ReportDetailsScreen(
+            reportId: id,
+            disableNetworkTiles: disableNetworkTiles,
+          );
+        },
+      ),
+      GoRoute(
         path: '/authority',
-        builder: (context, state) => const AuthorityHomeShell(),
+        builder: (context, state) => AuthorityHomeShell(
+          disableNetworkTiles: disableNetworkTiles,
+        ),
+      ),
+      GoRoute(
+        path: '/authority/reports/:id',
+        builder: (context, state) {
+          final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
+          return AuthorityReportDetailsScreen(
+            reportId: id,
+            disableNetworkTiles: disableNetworkTiles,
+          );
+        },
       ),
       GoRoute(
         path: '/admin/members',
