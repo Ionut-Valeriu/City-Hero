@@ -9,6 +9,7 @@ class CitizenProfileTab extends StatelessWidget {
   final bool isLoading;
   final String? errorMessage;
   final VoidCallback onRefresh;
+  final ValueChanged<ReportItem>? onOpenReportDetails;
 
   const CitizenProfileTab({
     super.key,
@@ -16,6 +17,7 @@ class CitizenProfileTab extends StatelessWidget {
     required this.isLoading,
     this.errorMessage,
     required this.onRefresh,
+    this.onOpenReportDetails,
   });
 
   @override
@@ -215,7 +217,9 @@ class CitizenProfileTab extends StatelessWidget {
                         color: statusColor(report.status),
                       ),
                     ),
-                    onTap: () => showReportPreviewSheet(context, report),
+                    onTap: () => onOpenReportDetails != null
+                        ? onOpenReportDetails!(report)
+                        : showReportPreviewSheet(context, report),
                   ),
                 ),
               ),
