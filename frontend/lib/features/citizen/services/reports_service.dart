@@ -106,8 +106,80 @@ class ReportsService {
   }
 
   Future<CreateReportResult> confirmReport(int reportId) async {
-    final data = await _apiClient.post('/api/reports/$reportId/confirm');
+    return voteReport(reportId, 'Confirm');
+  }
+
+  Future<CreateReportResult> voteReport(int reportId, String type) async {
+    final data = await _apiClient.post(
+      '/api/reports/$reportId/votes',
+      data: {'type': type},
+    );
     return CreateReportResult.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<ReportDetails> getReportDetails(int reportId) async {
+    final data = await _apiClient.get('/api/reports/$reportId');
+    return ReportDetails.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<List<ReportHistoryItem>> getReportHistory(int reportId) async {
+    final data = await _apiClient.get('/api/reports/$reportId/history');
+    final list = data as List<dynamic>;
+    return list
+        .map((item) => ReportHistoryItem.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<PagedReports> getAuthorityReports({
+    String? search,
+    int? categoryId,
+    String? status,
+    bool hideResolved = false,
+    String sort = 'heat_desc',
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    final params = <String, dynamic>{
+      'hideResolved': hideResolved,
+      'sort': sort,
+      'page': page,
+      'pageSize': pageSize,
+    };
+    if (search != null && search.trim().isNotEmpty) {
+      params['search'] = search.trim();
+    }
+    if (categoryId != null) {
+      params['categoryId'] = categoryId;
+    }
+    if (status != null && status.isNotEmpty) {
+      params['status'] = status;
+    }
+
+    final data = await _apiClient.get(
+      '/api/authority/reports',
+      queryParameters: params,
+    );
+    return PagedReports.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<UpdateReportStatusResult> updateReportStatus({
+    required int reportId,
+    required String newStatus,
+    required String note,
+  }) async {
+    final data = await _apiClient.put(
+      '/api/authority/reports/$reportId/status',
+      data: {
+        'newStatus': newStatus,
+        'note': note.trim(),
+      },
+    );
+    return UpdateReportStatusResult.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<CityHealthInfo> getCityHealth() async {
+    final data = await _apiClient.get('/api/cityhealth');
+    return CityHealthInfo.fromJson(data as Map<String, dynamic>);
   }
 
   Future<CitizenProfile> getProfile() async {
