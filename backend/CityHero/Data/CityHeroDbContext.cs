@@ -16,7 +16,9 @@ public class CityHeroDbContext(DbContextOptions<CityHeroDbContext> options) : Db
     public DbSet<ReportAction> Actions => Set<ReportAction>();
 
     public DbSet<ReportDetailView> ReportDetails => Set<ReportDetailView>();
+    public DbSet<ReportHistoryView> ReportHistory => Set<ReportHistoryView>();
     public DbSet<UserScoreView> UserScores => Set<UserScoreView>();
+    public DbSet<CityHealthView> CityHealth => Set<CityHealthView>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -271,6 +273,18 @@ public class CityHeroDbContext(DbContextOptions<CityHeroDbContext> options) : Db
         {
             entity.HasNoKey();
             entity.ToView("vUserScores");
+        });
+
+        modelBuilder.Entity<ReportHistoryView>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToView("vReportHistory");
+        });
+
+        modelBuilder.Entity<CityHealthView>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToView("vCityHealth");
         });
     }
 }
