@@ -54,6 +54,10 @@ class _FakeReportsService extends ReportsService {
   }
 
   @override
+  Future<CityHealthInfo> getCityHealth() async =>
+      const CityHealthInfo(cityHealth: 65, tier: 'Renovation');
+
+  @override
   Future<CitizenProfile> getProfile() async => profile;
 
   @override
