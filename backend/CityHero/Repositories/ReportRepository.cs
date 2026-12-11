@@ -53,13 +53,16 @@ public class ReportRepository(CityHeroDbContext dbContext) : IReportRepository
         return (await GetByIdAsync(reportId, ct))!;
     }
 
-    public async Task AddConfirmActionAsync(int userId, int reportId, CancellationToken ct = default)
+    public Task AddConfirmActionAsync(int userId, int reportId, CancellationToken ct = default) =>
+        AddVoteActionAsync(userId, reportId, "Confirm", ct);
+
+    public async Task AddVoteActionAsync(int userId, int reportId, string voteType, CancellationToken ct = default)
     {
         dbContext.Actions.Add(new ReportAction
         {
             UserId = userId,
             ReportId = reportId,
-            Type = "Confirm"
+            Type = voteType
         });
         await dbContext.SaveChangesAsync(ct);
     }
@@ -71,7 +74,90 @@ public class ReportRepository(CityHeroDbContext dbContext) : IReportRepository
             ct);
     }
 
+    public Task<string?> GetUserVoteAsync(int userId, int reportId, CancellationToken ct = default)
+    {
+        return dbContext.Actions
+            .AsNoTracking()
+            .Where(a => a.UserId == userId && a.ReportId == reportId && (a.Type == "Confirm" || a.Type == "Deny"))
+            .Select(a => a.Type)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task AddStatusChangeActionAsync(
+        int authorityUserId,
+        int reportId,
+        string newStatus,
+        string note,
+        CancellationToken ct = default)
+    {
+        dbContext.Actions.Add(new ReportAction
+        {
+            UserId = authorityUserId,
+            ReportId = reportId,
+            Type = "StatusChange",
+            NewStatus = newStatus,
+            Note = note
+        });
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    public Task<List<ReportHistoryView>> GetHistoryAsync(int reportId, CancellationToken ct = default)
+    {
+        return dbContext.ReportHistory
+            .AsNoTracking()
+            .Where(h => h.ReportId == reportId)
+            .OrderBy(h => h.Id)
+            .ToListAsync(ct);
+    }
+
     public Task<List<ReportDetailView>> QueryAsync(ReportQueryParameters query, CancellationToken ct = default)
+    {
+        var q = ApplyFilters(query);
+
+        var sort = query.Sort?.Trim().ToLowerInvariant();
+        q = sort switch
+        {
+            "heat" or "heat_desc" => q.OrderByDescending(r => r.HeatScore)
+                .ThenByDescending(r => r.CreatedAt)
+                .ThenByDescending(r => r.Id),
+            "heat_asc" => q.OrderBy(r => r.HeatScore)
+                .ThenByDescending(r => r.CreatedAt)
+                .ThenByDescending(r => r.Id),
+            "oldest" => q.OrderBy(r => r.CreatedAt).ThenBy(r => r.Id),
+            _ => q.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
+        };
+
+        if (query.Page.HasValue || query.PageSize.HasValue)
+        {
+            var page = Math.Max(1, query.Page ?? 1);
+            var pageSize = Math.Clamp(query.PageSize ?? 20, 1, 100);
+            q = q.Skip((page - 1) * pageSize).Take(pageSize);
+        }
+
+        return q.ToListAsync(ct);
+    }
+
+    public Task<int> CountAsync(ReportQueryParameters query, CancellationToken ct = default) =>
+        ApplyFilters(query).CountAsync(ct);
+
+    public Task<ReportDetailView?> GetByIdAsync(int reportId, CancellationToken ct = default)
+    {
+        return dbContext.ReportDetails
+            .AsNoTracking()
+            .FirstOrDefaultAsync(r => r.Id == reportId && r.Status != "Deleted", ct);
+    }
+
+    public Task<List<ReportDetailView>> GetByAuthorAsync(int authorId, CancellationToken ct = default)
+    {
+        return dbContext.ReportDetails
+            .AsNoTracking()
+            .Where(r => r.AuthorId == authorId && r.Status != "Deleted")
+            .OrderByDescending(r => r.CreatedAt)
+            .ThenByDescending(r => r.Id)
+            .ToListAsync(ct);
+    }
+
+    private IQueryable<ReportDetailView> ApplyFilters(ReportQueryParameters query)
     {
         IQueryable<ReportDetailView> q = dbContext.ReportDetails
             .AsNoTracking()
@@ -105,30 +191,6 @@ public class ReportRepository(CityHeroDbContext dbContext) : IReportRepository
             q = q.Where(r => r.Status != "Resolved");
         }
 
-        var sort = query.Sort?.Trim().ToLowerInvariant();
-        q = sort switch
-        {
-            "oldest" => q.OrderBy(r => r.CreatedAt).ThenBy(r => r.Id),
-            _ => q.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
-        };
-
-        return q.ToListAsync(ct);
-    }
-
-    public Task<ReportDetailView?> GetByIdAsync(int reportId, CancellationToken ct = default)
-    {
-        return dbContext.ReportDetails
-            .AsNoTracking()
-            .FirstOrDefaultAsync(r => r.Id == reportId && r.Status != "Deleted", ct);
-    }
-
-    public Task<List<ReportDetailView>> GetByAuthorAsync(int authorId, CancellationToken ct = default)
-    {
-        return dbContext.ReportDetails
-            .AsNoTracking()
-            .Where(r => r.AuthorId == authorId && r.Status != "Deleted")
-            .OrderByDescending(r => r.CreatedAt)
-            .ThenByDescending(r => r.Id)
-            .ToListAsync(ct);
+        return q;
     }
 }
