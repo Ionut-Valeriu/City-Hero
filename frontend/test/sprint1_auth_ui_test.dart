@@ -114,6 +114,10 @@ class _StubReportsService extends ReportsService {
       const [];
 
   @override
+  Future<CityHealthInfo> getCityHealth() async =>
+      const CityHealthInfo(cityHealth: 50, tier: 'Renovation');
+
+  @override
   Future<CitizenProfile> getProfile() async => const CitizenProfile(
         userId: 2,
         fullName: 'Ion Popescu',
