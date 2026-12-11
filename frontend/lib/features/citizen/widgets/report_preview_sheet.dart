@@ -14,6 +14,9 @@ Color statusColor(String status) => switch (status) {
 
 Color pinColor(ReportItem report) {
   if (report.status == 'Resolved') return Colors.green.shade700;
+  if (report.status == 'Rejected' || report.status == 'Duplicate') {
+    return Colors.grey.shade600;
+  }
   if (report.severity >= 4) return Colors.red.shade700;
   if (report.severity == 3) return Colors.orange.shade800;
   return Colors.blue.shade700;
@@ -25,7 +28,11 @@ String formatReportDate(DateTime dt) {
   return '${two(local.day)}.${two(local.month)}.${local.year} ${two(local.hour)}:${two(local.minute)}';
 }
 
-Future<void> showReportPreviewSheet(BuildContext context, ReportItem report) {
+Future<void> showReportPreviewSheet(
+  BuildContext context,
+  ReportItem report, {
+  VoidCallback? onOpenDetails,
+}) {
   final reportsService = context.read<ReportsService>();
   final photoUrl = report.photoPath != null
       ? reportsService.resolvePhotoUrl(report.photoPath!)
@@ -77,6 +84,14 @@ Future<void> showReportPreviewSheet(BuildContext context, ReportItem report) {
                 runSpacing: 8,
                 children: [
                   Chip(
+                    avatar: const Icon(
+                      Icons.local_fire_department_rounded,
+                      size: 18,
+                      color: Colors.deepOrange,
+                    ),
+                    label: Text('Heat ${report.heatScore}'),
+                  ),
+                  Chip(
                     avatar: const Icon(Icons.warning_amber_rounded, size: 18),
                     label: Text('Gravitate: ${severityLabelRo(report.severity)}'),
                   ),
@@ -118,6 +133,18 @@ Future<void> showReportPreviewSheet(BuildContext context, ReportItem report) {
                       child: const Text('Fotografia nu a putut fi încărcată.'),
                     ),
                   ),
+                ),
+              ],
+              if (onOpenDetails != null) ...[
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  key: const Key('open_report_details_button'),
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    onOpenDetails();
+                  },
+                  icon: const Icon(Icons.open_in_new_rounded),
+                  label: const Text('Vezi detalii, istoric și votează'),
                 ),
               ],
             ],

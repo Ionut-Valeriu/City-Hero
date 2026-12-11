@@ -2,15 +2,18 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/city_health_bar.dart';
 import '../models/report_models.dart';
 import '../widgets/report_preview_sheet.dart';
 
-/// Screen E3 — Hartă interactivă cu pin-uri OpenStreetMap, căutare, filtre și controale Zoom.
+/// Screen E3 — Hartă interactivă cu pin-uri OpenStreetMap, indicator City Health, căutare, filtre și controale Zoom.
 class CitizenMapTab extends StatefulWidget {
   static const LatLng defaultCenter = LatLng(44.4268, 26.1025);
 
   final List<ReportItem> reports;
   final List<CategoryItem> categories;
+  final CityHealthInfo? cityHealth;
+  final bool isLoadingCityHealth;
   final bool isLoading;
   final String? errorMessage;
   final TextEditingController searchController;
@@ -22,12 +25,15 @@ class CitizenMapTab extends StatefulWidget {
   final ValueChanged<bool> onHideResolvedChanged;
   final VoidCallback onSearchSubmitted;
   final VoidCallback onRefresh;
+  final ValueChanged<ReportItem>? onOpenReportDetails;
   final bool disableNetworkTiles;
 
   const CitizenMapTab({
     super.key,
     required this.reports,
     required this.categories,
+    this.cityHealth,
+    this.isLoadingCityHealth = false,
     required this.isLoading,
     this.errorMessage,
     required this.searchController,
@@ -39,6 +45,7 @@ class CitizenMapTab extends StatefulWidget {
     required this.onHideResolvedChanged,
     required this.onSearchSubmitted,
     required this.onRefresh,
+    this.onOpenReportDetails,
     this.disableNetworkTiles = false,
   });
 
@@ -69,6 +76,10 @@ class _CitizenMapTabState extends State<CitizenMapTab> {
 
     return Column(
       children: [
+        CityHealthBar(
+          cityHealth: widget.cityHealth,
+          isLoading: widget.isLoadingCityHealth,
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
           child: Column(
@@ -76,25 +87,29 @@ class _CitizenMapTabState extends State<CitizenMapTab> {
               Row(
                 children: [
                   Expanded(
-                    child: TextField(
-                      key: const Key('map_search_field'),
-                      controller: widget.searchController,
-                      decoration: InputDecoration(
-                        hintText: 'Caută sesizări...',
-                        prefixIcon: const Icon(Icons.search),
-                        isDense: true,
-                        border: const OutlineInputBorder(),
-                        suffixIcon: widget.searchController.text.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.clear),
-                                onPressed: () {
-                                  widget.searchController.clear();
-                                  widget.onSearchSubmitted();
-                                },
-                              )
-                            : null,
+                    child: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: widget.searchController,
+                      builder: (_, value, _) => TextField(
+                        key: const Key('map_search_field'),
+                        controller: widget.searchController,
+                        decoration: InputDecoration(
+                          hintText: 'Caută sesizări...',
+                          prefixIcon: const Icon(Icons.search),
+                          isDense: true,
+                          border: const OutlineInputBorder(),
+                          suffixIcon: value.text.isNotEmpty
+                              ? IconButton(
+                                  tooltip: 'Șterge căutarea',
+                                  icon: const Icon(Icons.clear),
+                                  onPressed: () {
+                                    widget.searchController.clear();
+                                    widget.onSearchSubmitted();
+                                  },
+                                )
+                              : null,
+                        ),
+                        onSubmitted: (_) => widget.onSearchSubmitted(),
                       ),
-                      onSubmitted: (_) => widget.onSearchSubmitted(),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -154,13 +169,22 @@ class _CitizenMapTabState extends State<CitizenMapTab> {
                           value: 'Resolved',
                           child: Text('Rezolvată'),
                         ),
+                        DropdownMenuItem(
+                          value: 'Rejected',
+                          child: Text('Respinsă'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Duplicate',
+                          child: Text('Duplicat'),
+                        ),
                       ],
                       onChanged: widget.onStatusChanged,
                     ),
                     const SizedBox(width: 12),
                     FilterChip(
                       key: const Key('hide_resolved_chip'),
-                      label: const Text('Ascunde rezolvate'),
+                      label: const Text('Ascunde închise'),
+                      tooltip: 'Ascunde sesizările rezolvate, respinse și duplicate',
                       selected: widget.hideResolved,
                       onSelected: widget.onHideResolvedChanged,
                     ),
@@ -208,8 +232,13 @@ class _CitizenMapTabState extends State<CitizenMapTab> {
                           height: 42,
                           child: GestureDetector(
                             key: Key('map_pin_${report.id}'),
-                            onTap: () =>
-                                showReportPreviewSheet(context, report),
+                            onTap: () => showReportPreviewSheet(
+                              context,
+                              report,
+                              onOpenDetails: widget.onOpenReportDetails != null
+                                  ? () => widget.onOpenReportDetails!(report)
+                                  : null,
+                            ),
                             child: Tooltip(
                               message:
                                   '${report.categoryName}: ${report.description}',

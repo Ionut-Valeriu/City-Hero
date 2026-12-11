@@ -22,6 +22,7 @@ class CitizenReportsListTab extends StatelessWidget {
   final ValueChanged<String> onSortChanged;
   final VoidCallback onSearchSubmitted;
   final VoidCallback onRefresh;
+  final ValueChanged<ReportItem>? onOpenReportDetails;
 
   const CitizenReportsListTab({
     super.key,
@@ -40,6 +41,7 @@ class CitizenReportsListTab extends StatelessWidget {
     required this.onSortChanged,
     required this.onSearchSubmitted,
     required this.onRefresh,
+    this.onOpenReportDetails,
   });
 
   @override
@@ -56,16 +58,29 @@ class CitizenReportsListTab extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: TextField(
-                      key: const Key('list_search_field'),
-                      controller: searchController,
-                      decoration: const InputDecoration(
-                        hintText: 'Caută după descriere sau categorie...',
-                        prefixIcon: Icon(Icons.search),
-                        isDense: true,
-                        border: OutlineInputBorder(),
+                    child: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: searchController,
+                      builder: (_, value, _) => TextField(
+                        key: const Key('list_search_field'),
+                        controller: searchController,
+                        decoration: InputDecoration(
+                          hintText: 'Caută după descriere sau categorie...',
+                          prefixIcon: const Icon(Icons.search),
+                          isDense: true,
+                          border: const OutlineInputBorder(),
+                          suffixIcon: value.text.isNotEmpty
+                              ? IconButton(
+                                  tooltip: 'Șterge căutarea',
+                                  icon: const Icon(Icons.clear),
+                                  onPressed: () {
+                                    searchController.clear();
+                                    onSearchSubmitted();
+                                  },
+                                )
+                              : null,
+                        ),
+                        onSubmitted: (_) => onSearchSubmitted(),
                       ),
-                      onSubmitted: (_) => onSearchSubmitted(),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -123,6 +138,14 @@ class CitizenReportsListTab extends StatelessWidget {
                           value: 'Resolved',
                           child: Text('Rezolvată'),
                         ),
+                        DropdownMenuItem(
+                          value: 'Rejected',
+                          child: Text('Respinsă'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Duplicate',
+                          child: Text('Duplicat'),
+                        ),
                       ],
                       onChanged: onStatusChanged,
                     ),
@@ -139,6 +162,10 @@ class CitizenReportsListTab extends StatelessWidget {
                           value: 'oldest',
                           child: Text('Cele mai vechi'),
                         ),
+                        DropdownMenuItem(
+                          value: 'heat_desc',
+                          child: Text('Heat Score (descrescător)'),
+                        ),
                       ],
                       onChanged: (v) {
                         if (v != null) onSortChanged(v);
@@ -146,7 +173,8 @@ class CitizenReportsListTab extends StatelessWidget {
                     ),
                     const SizedBox(width: 12),
                     FilterChip(
-                      label: const Text('Ascunde rezolvate'),
+                      label: const Text('Ascunde închise'),
+                      tooltip: 'Ascunde sesizările rezolvate, respinse și duplicate',
                       selected: hideResolved,
                       onSelected: onHideResolvedChanged,
                     ),
@@ -200,8 +228,13 @@ class CitizenReportsListTab extends StatelessWidget {
                                 key: Key('report_list_card_${report.id}'),
                                 child: InkWell(
                                   borderRadius: BorderRadius.circular(12),
-                                  onTap: () =>
-                                      showReportPreviewSheet(context, report),
+                                  onTap: () => showReportPreviewSheet(
+                                    context,
+                                    report,
+                                    onOpenDetails: onOpenReportDetails != null
+                                        ? () => onOpenReportDetails!(report)
+                                        : null,
+                                  ),
                                   child: Padding(
                                     padding: const EdgeInsets.all(12),
                                     child: Row(
@@ -270,13 +303,39 @@ class CitizenReportsListTab extends StatelessWidget {
                                                 overflow: TextOverflow.ellipsis,
                                               ),
                                               const SizedBox(height: 6),
-                                              Text(
-                                                'Gravitate ${report.severity}/5 • ${report.confirmations} confirmări • ${formatReportDate(report.createdAt)}',
-                                                style: theme.textTheme.bodySmall
-                                                    ?.copyWith(
-                                                  color: theme.colorScheme
-                                                      .onSurfaceVariant,
-                                                ),
+                                              Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      'Heat ${report.heatScore} • Gravitate ${report.severity}/5 • ${report.confirmations} confirmări • ${formatReportDate(report.createdAt)}',
+                                                      style: theme
+                                                          .textTheme.bodySmall
+                                                          ?.copyWith(
+                                                        color: theme.colorScheme
+                                                            .onSurfaceVariant,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  if (onOpenReportDetails !=
+                                                      null)
+                                                    TextButton(
+                                                      key: Key(
+                                                        'report_details_btn_${report.id}',
+                                                      ),
+                                                      onPressed: () =>
+                                                          onOpenReportDetails!(
+                                                        report,
+                                                      ),
+                                                      style: TextButton.styleFrom(
+                                                        visualDensity:
+                                                            VisualDensity
+                                                                .compact,
+                                                      ),
+                                                      child: const Text(
+                                                        'Detalii',
+                                                      ),
+                                                    ),
+                                                ],
                                               ),
                                             ],
                                           ),

@@ -8,9 +8,10 @@ import '../services/reports_service.dart';
 import 'citizen_map_tab.dart';
 import 'citizen_profile_tab.dart';
 import 'citizen_reports_list_tab.dart';
+import 'report_details_screen.dart';
 import 'report_issue_screen.dart';
 
-/// Citizen Home Shell combining E3 (Map), E4 (List), E8 (Initial Profile) and FAB '+' -> E5.
+/// Citizen Home Shell combining E3 (Map), E4 (List), E8 (Profile), E7 (Details) and FAB '+' -> E5.
 class CitizenHomeShell extends StatefulWidget {
   final bool disableNetworkTiles;
 
@@ -30,6 +31,7 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
   List<CategoryItem> _categories = [];
   List<ReportItem> _reports = [];
   CitizenProfile? _profile;
+  CityHealthInfo? _cityHealth;
 
   int? _selectedCategoryId;
   String? _selectedStatus;
@@ -38,6 +40,7 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
 
   bool _loadingReports = true;
   bool _loadingProfile = false;
+  bool _loadingCityHealth = false;
   String? _reportsError;
   String? _profileError;
 
@@ -58,7 +61,21 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
       _loadCategories(),
       _loadReports(),
       _loadProfile(),
+      _loadCityHealth(),
     ]);
+  }
+
+  Future<void> _loadCityHealth() async {
+    setState(() => _loadingCityHealth = true);
+    try {
+      final health = await context.read<ReportsService>().getCityHealth();
+      if (!mounted) return;
+      setState(() => _cityHealth = health);
+    } catch (_) {
+      // CityHealth bar degrades gracefully if unavailable.
+    } finally {
+      if (mounted) setState(() => _loadingCityHealth = false);
+    }
   }
 
   Future<void> _loadCategories() async {
@@ -85,7 +102,10 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
             sort: _sortOrder,
           );
       if (!mounted) return;
-      setState(() => _reports = items);
+      final visibleItems = _hideResolved
+          ? items.where((r) => isOpenReportStatus(r.status)).toList()
+          : items;
+      setState(() => _reports = visibleItems);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _reportsError = e.message);
@@ -126,7 +146,22 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
       ),
     );
     if (createdOrConfirmed == true && mounted) {
-      await Future.wait([_loadReports(), _loadProfile()]);
+      await Future.wait([_loadReports(), _loadProfile(), _loadCityHealth()]);
+    }
+  }
+
+  Future<void> _openReportDetails(ReportItem report) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ReportDetailsScreen(
+          reportId: report.id,
+          initialReport: report,
+          disableNetworkTiles: widget.disableNetworkTiles,
+        ),
+      ),
+    );
+    if (changed == true && mounted) {
+      await Future.wait([_loadReports(), _loadProfile(), _loadCityHealth()]);
     }
   }
 
@@ -138,6 +173,8 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
       0 => CitizenMapTab(
           reports: _reports,
           categories: _categories,
+          cityHealth: _cityHealth,
+          isLoadingCityHealth: _loadingCityHealth,
           isLoading: _loadingReports,
           errorMessage: _reportsError,
           searchController: _searchController,
@@ -150,7 +187,12 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
             _loadReports();
           },
           onStatusChanged: (v) {
-            setState(() => _selectedStatus = v);
+            setState(() {
+              _selectedStatus = v;
+              if (v != null && !isOpenReportStatus(v)) {
+                _hideResolved = false;
+              }
+            });
             _loadReports();
           },
           onHideResolvedChanged: (v) {
@@ -158,7 +200,11 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
             _loadReports();
           },
           onSearchSubmitted: _loadReports,
-          onRefresh: _loadReports,
+          onRefresh: () {
+            _loadReports();
+            _loadCityHealth();
+          },
+          onOpenReportDetails: _openReportDetails,
         ),
       1 => CitizenReportsListTab(
           reports: _reports,
@@ -175,7 +221,12 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
             _loadReports();
           },
           onStatusChanged: (v) {
-            setState(() => _selectedStatus = v);
+            setState(() {
+              _selectedStatus = v;
+              if (v != null && !isOpenReportStatus(v)) {
+                _hideResolved = false;
+              }
+            });
             _loadReports();
           },
           onHideResolvedChanged: (v) {
@@ -188,12 +239,14 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
           },
           onSearchSubmitted: _loadReports,
           onRefresh: _loadReports,
+          onOpenReportDetails: _openReportDetails,
         ),
       _ => CitizenProfileTab(
           profile: _profile,
           isLoading: _loadingProfile,
           errorMessage: _profileError,
           onRefresh: _loadProfile,
+          onOpenReportDetails: _openReportDetails,
         ),
     };
 
