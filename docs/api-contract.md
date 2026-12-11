@@ -341,3 +341,88 @@ Returns the authenticated citizen's XP, Level, counts, and `"myReports"` list (i
   "myReports": [ { "...": "..." } ]
 }
 ```
+
+---
+
+## Sprint 3 Endpoints — Voting, Authority Lifecycle, History & City Health
+
+### 13. `GET /api/reports/{id}` & `GET /api/reports/{id}/history` (`Authorize(Policy = "ActiveAccount")`)
+
+- `GET /api/reports/{id}` returns the GDPR-anonymous `ReportDetailsDto` (all `ReportDto` fields plus chronological `history`, `latestAuthorityNote`, `currentUserVote`, and `isOwnReport`).
+- `GET /api/reports/{id}/history` returns the chronological list of status/lifecycle entries from `vReportHistory`.
+- `GET /api/reports` also supports `sort=heat_desc` (`heat`) / `heat_asc` and optional `page` + `pageSize` (returning `X-Total-Count`, `X-Page`, `X-Page-Size` headers).
+
+---
+
+### 14. `POST /api/reports/{id}/votes` (`Authorize(Roles = "Citizen", Policy = "ActiveAccount")`)
+
+Records a `Confirm` or `Deny` vote on an open report (`E7`). `POST /api/reports/{id}/confirm` delegates directly to this endpoint with `type: "Confirm"`.
+
+#### Request Body
+```json
+{
+  "type": "Confirm"
+}
+```
+
+#### Responses
+- **`200 OK`**: `CreateReportResponse` with updated `report` (`confirmations`, `denials`, `heatScore`) and voter `currentXp`, `currentLevel`, `leveledUp`.
+- **`400 Bad Request`**: `VALIDATION_ERROR` (invalid vote type) or `BUSINESS_RULE_VIOLATION` (report is not open).
+- **`404 Not Found`**: `NOT_FOUND`.
+- **`409 Conflict`**: `SELF_VOTE_NOT_ALLOWED` (author voting on own report) or `ALREADY_VOTED` (duplicate vote).
+
+---
+
+### 15. `GET /api/authority/reports` (`Authorize(Roles = "Authority", Policy = "ActiveAccount")`)
+
+Paginated Authority intervention queue (`E9`), sorted descending by `heatScore` by default (`sort=heat_desc`).
+
+- **Query parameters**: `search`, `categoryId`, `status`, `hideResolved`, `sort` (`heat_desc` | `heat_asc` | `newest` | `oldest`), `page` (default `1`), `pageSize` (default `20`, max `100`).
+
+#### Response (`200 OK`)
+```json
+{
+  "items": [ { "...": "..." } ],
+  "totalCount": 14,
+  "page": 1,
+  "pageSize": 20,
+  "totalPages": 1
+}
+```
+
+---
+
+### 16. `PUT /api/authority/reports/{id}/status` (`Authorize(Roles = "Authority", Policy = "ActiveAccount")`)
+
+Advances a report along the sequential remediation lifecycle (`E10` / `E11`):
+- `Registered` → `InReview`
+- `InReview` → `InProgress` | `Rejected` | `Duplicate`
+- `InProgress` → `Resolved`
+
+#### Request Body
+```json
+{
+  "newStatus": "InReview",
+  "note": "Sesizarea a fost preluată pentru verificare în teren."
+}
+```
+
+#### Responses
+- **`200 OK`**: `{ "message": "...", "report": { /* ReportDetailsDto with updated history */ } }`
+- **`400 Bad Request`**: `VALIDATION_ERROR` (missing/empty `note` or invalid `newStatus`) or `BUSINESS_RULE_VIOLATION` (illegal transition).
+- **`403 Forbidden`**: `FORBIDDEN` / `INSTITUTION_NOT_APPROVED`.
+- **`404 Not Found`**: `NOT_FOUND`.
+
+---
+
+### 17. `GET /api/cityhealth` (`Authorize(Policy = "ActiveAccount")`)
+
+Returns the 30-day City Health percentage and visual tier (`Degraded` `<40`, `Renovation` `40–69`, `Green` `>=70`) computed by `vCityHealth`.
+
+#### Response (`200 OK`)
+```json
+{
+  "cityHealth": 75,
+  "tier": "Green"
+}
+```
