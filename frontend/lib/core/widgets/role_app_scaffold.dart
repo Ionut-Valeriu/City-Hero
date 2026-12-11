@@ -3,8 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../auth/auth_provider.dart';
 
-/// Shared scaffold for all authenticated role pages, providing a consistent
-/// header, role indicator, and global Logout action ("Deconectare").
+/// Shared scaffold for all authenticated role pages, providing a responsive
+/// header, role indicator (on wide screens), and global Logout ("Deconectare").
 class RoleAppScaffold extends StatelessWidget {
   final String title;
   final Widget body;
@@ -25,20 +25,28 @@ class RoleAppScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final user = auth.user;
+    final isCompact = MediaQuery.sizeOf(context).width < 640;
 
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: isCompact ? 12 : null,
         title: Row(
           children: [
-            const Icon(Icons.location_city_rounded),
+            const Icon(Icons.location_city_rounded, size: 22),
             const SizedBox(width: 8),
-            Flexible(
+            Expanded(
               child: Text(
                 title,
                 overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+                style: isCompact
+                    ? Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        )
+                    : null,
               ),
             ),
-            if (user != null) ...[
+            if (!isCompact && user != null) ...[
               const SizedBox(width: 12),
               Chip(
                 label: Text(user.role.displayName),
@@ -49,7 +57,7 @@ class RoleAppScaffold extends StatelessWidget {
         ),
         actions: [
           ...?actions,
-          if (user != null)
+          if (!isCompact && user != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Center(
@@ -59,13 +67,22 @@ class RoleAppScaffold extends StatelessWidget {
                 ),
               ),
             ),
-          TextButton.icon(
-            key: const Key('global_logout_button'),
-            onPressed: () => auth.logout(),
-            icon: const Icon(Icons.logout_rounded),
-            label: const Text('Deconectare'),
-          ),
-          const SizedBox(width: 8),
+          if (isCompact)
+            IconButton(
+              key: const Key('global_logout_button'),
+              tooltip: 'Deconectare',
+              onPressed: () => auth.logout(),
+              icon: const Icon(Icons.logout_rounded),
+            )
+          else ...[
+            TextButton.icon(
+              key: const Key('global_logout_button'),
+              onPressed: () => auth.logout(),
+              icon: const Icon(Icons.logout_rounded),
+              label: const Text('Deconectare'),
+            ),
+            const SizedBox(width: 8),
+          ],
         ],
       ),
       body: body,

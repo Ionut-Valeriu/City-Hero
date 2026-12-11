@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 class ApiException implements Exception {
@@ -5,26 +7,29 @@ class ApiException implements Exception {
   final String code;
   final String message;
   final Map<String, List<String>>? fieldErrors;
+  final Map<String, dynamic>? responseData;
 
   const ApiException({
     this.statusCode,
     required this.code,
     required this.message,
     this.fieldErrors,
+    this.responseData,
   });
 
   @override
   String toString() => message;
 }
 
-/// Centralized HTTP/JWT client for all JSON communication with the CityHero REST API.
+/// Centralized HTTP/JWT client for all JSON & multipart communication with the CityHero REST API.
 class ApiClient {
+  final String baseUrl;
   final Dio _dio;
   String? _token;
   void Function()? onUnauthorized;
 
   ApiClient({
-    required String baseUrl,
+    required this.baseUrl,
     Dio? dio,
     this.onUnauthorized,
   }) : _dio = dio ??
@@ -63,6 +68,21 @@ class ApiClient {
 
   String? get token => _token;
 
+  /// Resolves a server-relative asset path (e.g. `/api/photos/abc.jpg`) against [baseUrl].
+  String resolveUrl(String path) {
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      return path;
+    }
+    if (baseUrl.isEmpty) {
+      return path;
+    }
+    final cleanBase = baseUrl.endsWith('/')
+        ? baseUrl.substring(0, baseUrl.length - 1)
+        : baseUrl;
+    final cleanPath = path.startsWith('/') ? path : '/$path';
+    return '$cleanBase$cleanPath';
+  }
+
   Future<dynamic> get(
     String path, {
     Map<String, dynamic>? queryParameters,
@@ -96,6 +116,33 @@ class ApiClient {
     }
   }
 
+  Future<dynamic> postMultipart(
+    String path, {
+    required Uint8List bytes,
+    required String fileName,
+    String fieldName = 'file',
+    String? contentType,
+  }) async {
+    try {
+      final formData = FormData.fromMap({
+        fieldName: MultipartFile.fromBytes(
+          bytes,
+          filename: fileName,
+          contentType:
+              contentType != null ? DioMediaType.parse(contentType) : null,
+        ),
+      });
+      final response = await _dio.post<dynamic>(
+        path,
+        data: formData,
+        options: Options(contentType: 'multipart/form-data'),
+      );
+      return response.data;
+    } on DioException catch (e) {
+      throw _mapException(e);
+    }
+  }
+
   ApiException _mapException(DioException e) {
     final status = e.response?.statusCode;
     final data = e.response?.data;
@@ -122,6 +169,7 @@ class ApiClient {
         code: code,
         message: message,
         fieldErrors: fieldErrors,
+        responseData: data,
       );
     }
 
