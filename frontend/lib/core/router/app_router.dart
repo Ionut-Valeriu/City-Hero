@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth_models.dart';
 import '../auth/auth_provider.dart';
+import '../../features/account/screens/account_settings_screen.dart';
 import '../../features/admin/screens/admin_members_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/register_screen.dart';
@@ -102,6 +103,10 @@ GoRouter createAppRouter(
       GoRoute(
         path: '/admin/members',
         builder: (context, state) => const AdminMembersScreen(),
+      ),
+      GoRoute(
+        path: '/account',
+        builder: (context, state) => const AccountSettingsScreen(),
       ),
     ],
   );

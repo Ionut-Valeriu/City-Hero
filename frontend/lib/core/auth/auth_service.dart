@@ -46,4 +46,25 @@ class AuthService {
     final data = await _apiClient.get('/api/auth/me');
     return UserSummary.fromJson(data as Map<String, dynamic>);
   }
+
+  Future<UserSummary> updateProfile({required String fullName}) async {
+    final data = await _apiClient.put(
+      '/api/account/profile',
+      data: {'fullName': fullName.trim()},
+    );
+    return UserSummary.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _apiClient.put(
+      '/api/account/password',
+      data: {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      },
+    );
+  }
 }

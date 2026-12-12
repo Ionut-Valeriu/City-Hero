@@ -7,6 +7,8 @@ import 'core/auth/auth_service.dart';
 import 'core/config/app_config.dart';
 import 'core/network/api_client.dart';
 import 'core/router/app_router.dart';
+import 'core/theme/app_theme.dart';
+import 'core/theme/theme_provider.dart';
 import 'features/admin/services/admin_members_service.dart';
 import 'features/citizen/services/reports_service.dart';
 
@@ -19,6 +21,7 @@ class CityHeroApp extends StatefulWidget {
   final ApiClient? apiClient;
   final AuthService? authService;
   final AuthProvider? authProvider;
+  final ThemeProvider? themeProvider;
   final AdminMembersService? adminMembersService;
   final ReportsService? reportsService;
   final bool disableNetworkTiles;
@@ -28,6 +31,7 @@ class CityHeroApp extends StatefulWidget {
     this.apiClient,
     this.authService,
     this.authProvider,
+    this.themeProvider,
     this.adminMembersService,
     this.reportsService,
     this.disableNetworkTiles = false,
@@ -41,6 +45,7 @@ class _CityHeroAppState extends State<CityHeroApp> {
   late final ApiClient _apiClient;
   late final AuthService _authService;
   late final AuthProvider _authProvider;
+  late final ThemeProvider _themeProvider;
   late final AdminMembersService _adminMembersService;
   late final ReportsService _reportsService;
   late final GoRouter _router;
@@ -52,6 +57,7 @@ class _CityHeroAppState extends State<CityHeroApp> {
     _authService = widget.authService ?? AuthService(_apiClient);
     _authProvider = widget.authProvider ??
         AuthProvider(apiClient: _apiClient, authService: _authService);
+    _themeProvider = widget.themeProvider ?? ThemeProvider();
     _adminMembersService =
         widget.adminMembersService ?? AdminMembersService(_apiClient);
     _reportsService = widget.reportsService ?? ReportsService(_apiClient);
@@ -60,6 +66,9 @@ class _CityHeroAppState extends State<CityHeroApp> {
       disableNetworkTiles: widget.disableNetworkTiles,
     );
     _authProvider.initialize();
+    if (widget.themeProvider == null) {
+      _themeProvider.initialize();
+    }
   }
 
   @override
@@ -67,6 +76,9 @@ class _CityHeroAppState extends State<CityHeroApp> {
     _router.dispose();
     if (widget.authProvider == null) {
       _authProvider.dispose();
+    }
+    if (widget.themeProvider == null) {
+      _themeProvider.dispose();
     }
     super.dispose();
   }
@@ -79,18 +91,18 @@ class _CityHeroAppState extends State<CityHeroApp> {
         Provider<AdminMembersService>.value(value: _adminMembersService),
         Provider<ReportsService>.value(value: _reportsService),
         ChangeNotifierProvider<AuthProvider>.value(value: _authProvider),
+        ChangeNotifierProvider<ThemeProvider>.value(value: _themeProvider),
       ],
-      child: MaterialApp.router(
-        title: 'CityHero',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF2E7D32),
-            brightness: Brightness.light,
-          ),
-          useMaterial3: true,
+      child: Consumer<ThemeProvider>(
+        builder: (_, themeProvider, _) => MaterialApp.router(
+          title: 'CityHero',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          themeMode: themeProvider.themeMode,
+          themeAnimationDuration: Duration.zero,
+          routerConfig: _router,
         ),
-        routerConfig: _router,
       ),
     );
   }
