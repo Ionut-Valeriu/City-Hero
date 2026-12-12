@@ -114,6 +114,27 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<UserSummary> updateProfile({required String fullName}) async {
+    final updated = await _authService.updateProfile(fullName: fullName);
+    if (_token != null) {
+      await _saveSession(_token!, updated);
+    } else {
+      _user = updated;
+    }
+    notifyListeners();
+    return updated;
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _authService.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    );
+  }
+
   Future<void> logout() async {
     await _clearSession();
     notifyListeners();
