@@ -16,4 +16,5 @@ public interface IUserRepository
         string fiscalCode,
         CancellationToken ct = default);
     Task<bool> IsApprovedAuthorityAsync(int userId, CancellationToken ct = default);
+    Task SaveChangesAsync(CancellationToken ct = default);
 }

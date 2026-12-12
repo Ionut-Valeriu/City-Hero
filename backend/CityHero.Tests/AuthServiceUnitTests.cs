@@ -190,6 +190,8 @@ public class AuthServiceUnitTests
         public Task<bool> IsApprovedAuthorityAsync(int userId, CancellationToken ct = default) =>
             Task.FromResult(_users.Any(u => u.Id == userId && u.InstitutionMember?.ApprovedAt != null));
 
+        public Task SaveChangesAsync(CancellationToken ct = default) => Task.CompletedTask;
+
         public void Approve(int userId)
         {
             var user = _users.Single(u => u.Id == userId);

@@ -426,3 +426,13 @@ Returns the 30-day City Health percentage and visual tier (`Degraded` `<40`, `Re
   "tier": "Green"
 }
 ```
+
+---
+
+### 18. `PUT /api/account/profile` & `PUT /api/account/password` (`Authorize(Policy = "ActiveAccount")`)
+
+Allows any authenticated user (`Citizen`, `Authority`, or `Admin`) to update their display name or password without altering their role.
+
+- **`PUT /api/account/profile`**: `{ "fullName": "Ion Popescu" }` → `200 OK` with updated `UserSummaryDto`.
+- **`PUT /api/account/password`**: `{ "currentPassword": "...", "newPassword": "..." }` → `200 OK` (`400 INVALID_CURRENT_PASSWORD` if current password does not match; `400 VALIDATION_ERROR` if `< 8` chars or unchanged).
+

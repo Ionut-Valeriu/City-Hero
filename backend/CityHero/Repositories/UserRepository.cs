@@ -70,4 +70,9 @@ public class UserRepository(CityHeroDbContext dbContext) : IUserRepository
         return dbContext.InstitutionMembers
             .AnyAsync(m => m.UserId == userId && m.ApprovedAt != null, ct);
     }
+
+    public Task SaveChangesAsync(CancellationToken ct = default)
+    {
+        return dbContext.SaveChangesAsync(ct);
+    }
 }
