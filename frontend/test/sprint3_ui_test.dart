@@ -476,10 +476,15 @@ void main() {
     expect(find.byKey(const Key('e10_status_actions_card')), findsOneWidget);
     expect(find.byKey(const Key('open_status_modal_button')), findsOneWidget);
 
-    // Open E11 modal -> submitting blank note shows validation error
+    // Open E11 modal on Registered -> single transition (no dropdown), submitting blank note shows validation error
     await tester.tap(find.byKey(const Key('open_status_modal_button')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('update_status_dialog')), findsOneWidget);
+    expect(
+      find.byKey(const Key('status_single_transition_display')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('status_transition_dropdown')), findsNothing);
 
     await tester.tap(find.byKey(const Key('status_submit_button')));
     await tester.pumpAndSettle();
@@ -506,6 +511,35 @@ void main() {
       find.text('Echipa tehnică a fost alocată pentru verificare în teren.'),
       findsOneWidget,
     );
+
+    // Open E11 modal again on InReview -> multiple choices show compact dropdown
+    await tester.tap(find.byKey(const Key('open_status_modal_button')));
+    await tester.pumpAndSettle();
+    final dropdownTrigger = find.byKey(const Key('status_transition_dropdown'));
+    expect(dropdownTrigger, findsOneWidget);
+    expect(
+      find.byKey(const Key('status_single_transition_display')),
+      findsNothing,
+    );
+
+    // Open dropdown menu -> verify width matches trigger (210px) and height hugs the 3 items (no 300px empty tail)
+    await tester.tap(dropdownTrigger);
+    await tester.pumpAndSettle();
+    final triggerSize = tester.getSize(dropdownTrigger);
+    final firstMenuItem = find.byType(MenuItemButton).first;
+    final menuMaterial = find.ancestor(
+      of: firstMenuItem,
+      matching: find.byType(Material),
+    ).first;
+    final menuSize = tester.getSize(menuMaterial);
+    expect(menuSize.width, closeTo(triggerSize.width, 1.0));
+    expect(menuSize.height, lessThan(200.0));
+
+    // Close menu and modal
+    await tester.tap(find.text('Respinsă'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('status_cancel_button')));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('E9 Authority Dashboard renders compact cards cleanly on mobile 400x834',
