@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -26,6 +28,7 @@ class CitizenHomeShell extends StatefulWidget {
 
 class _CitizenHomeShellState extends State<CitizenHomeShell> {
   final _searchController = TextEditingController();
+  Timer? _searchDebounce;
 
   int _selectedTab = 0;
   List<CategoryItem> _categories = [];
@@ -39,6 +42,8 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
   String _sortOrder = 'newest';
 
   bool _loadingReports = true;
+  bool _hasLoadedReportsOnce = false;
+  int _reportsRequestSeq = 0;
   bool _loadingProfile = false;
   bool _loadingCityHealth = false;
   String? _reportsError;
@@ -52,8 +57,16 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onSearchChanged(String _) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) _loadReports();
+    });
   }
 
   Future<void> _loadAll() async {
@@ -89,6 +102,7 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
   }
 
   Future<void> _loadReports() async {
+    final reqId = ++_reportsRequestSeq;
     setState(() {
       _loadingReports = true;
       _reportsError = null;
@@ -101,19 +115,30 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
             hideResolved: _hideResolved,
             sort: _sortOrder,
           );
-      if (!mounted) return;
+      if (!mounted || reqId != _reportsRequestSeq) return;
       final visibleItems = _hideResolved
           ? items.where((r) => isOpenReportStatus(r.status)).toList()
           : items;
-      setState(() => _reports = visibleItems);
+      setState(() {
+        _reports = visibleItems;
+        _hasLoadedReportsOnce = true;
+      });
     } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _reportsError = e.message);
+      if (!mounted || reqId != _reportsRequestSeq) return;
+      setState(() {
+        _reportsError = e.message;
+        _hasLoadedReportsOnce = true;
+      });
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _reportsError = 'Nu s-au putut încărca sesizările.');
+      if (!mounted || reqId != _reportsRequestSeq) return;
+      setState(() {
+        _reportsError = 'Nu s-au putut încărca sesizările.';
+        _hasLoadedReportsOnce = true;
+      });
     } finally {
-      if (mounted) setState(() => _loadingReports = false);
+      if (mounted && reqId == _reportsRequestSeq) {
+        setState(() => _loadingReports = false);
+      }
     }
   }
 
@@ -135,6 +160,23 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
     } finally {
       if (mounted) setState(() => _loadingProfile = false);
     }
+  }
+
+  bool get _hasActiveFilters =>
+      _searchController.text.trim().isNotEmpty ||
+      _selectedCategoryId != null ||
+      _selectedStatus != null ||
+      _hideResolved;
+
+  void _resetFilters() {
+    _searchController.clear();
+    setState(() {
+      _selectedCategoryId = null;
+      _selectedStatus = null;
+      _hideResolved = false;
+      _sortOrder = 'newest';
+    });
+    _loadReports();
   }
 
   Future<void> _openReportIssueScreen() async {
@@ -166,7 +208,7 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    const titles = ['Hartă (E3)', 'Listă sesizări (E4)', 'Profil (E8)'];
+    const titles = ['Hartă', 'Sesizări', 'Profil'];
 
     final activeBody = switch (_selectedTab) {
       0 => CitizenMapTab(
@@ -175,6 +217,7 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
           cityHealth: _cityHealth,
           isLoadingCityHealth: _loadingCityHealth,
           isLoading: _loadingReports,
+          hasLoadedOnce: _hasLoadedReportsOnce,
           errorMessage: _reportsError,
           searchController: _searchController,
           selectedCategoryId: _selectedCategoryId,
@@ -205,7 +248,9 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
             });
             _loadReports();
           },
+          onSearchChanged: _onSearchChanged,
           onSearchSubmitted: _loadReports,
+          onResetFilters: _hasActiveFilters ? _resetFilters : null,
           onRefresh: () {
             _loadReports();
             _loadCityHealth();
@@ -216,6 +261,7 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
           reports: _reports,
           categories: _categories,
           isLoading: _loadingReports,
+          hasLoadedOnce: _hasLoadedReportsOnce,
           errorMessage: _reportsError,
           searchController: _searchController,
           selectedCategoryId: _selectedCategoryId,
@@ -250,7 +296,9 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
             setState(() => _sortOrder = v);
             _loadReports();
           },
+          onSearchChanged: _onSearchChanged,
           onSearchSubmitted: _loadReports,
+          onResetFilters: _hasActiveFilters ? _resetFilters : null,
           onRefresh: _loadReports,
           onOpenReportDetails: _openReportDetails,
         ),
@@ -265,6 +313,12 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
 
     return RoleAppScaffold(
       title: 'CityHero — ${titles[_selectedTab]}',
+      compactTitle: titles[_selectedTab],
+      onLogoTap: () {
+        if (_selectedTab != 0) {
+          setState(() => _selectedTab = 0);
+        }
+      },
       body: activeBody,
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('citizen_add_report_fab'),
