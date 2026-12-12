@@ -131,6 +131,7 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
 
     return RoleAppScaffold(
       title: 'Conturi instituții (E12)',
+      compactTitle: 'Admin',
       actions: [
         IconButton(
           tooltip: 'Reîncarcă',
@@ -235,9 +236,16 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
                                                     ? 'Aprobat'
                                                     : 'În așteptare',
                                               ),
-                                              backgroundColor: member.isApproved
-                                                  ? Colors.green.shade100
-                                                  : Colors.amber.shade100,
+                                              backgroundColor: (member.isApproved
+                                                      ? Colors.green
+                                                      : Colors.amber.shade800)
+                                                  .withValues(alpha: 0.16),
+                                              labelStyle: TextStyle(
+                                                color: member.isApproved
+                                                    ? Colors.green.shade600
+                                                    : Colors.amber.shade800,
+                                                fontWeight: FontWeight.w600,
+                                              ),
                                             ),
                                           ),
                                           DataCell(

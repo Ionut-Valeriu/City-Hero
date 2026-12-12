@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 
 import '../../../core/auth/auth_provider.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/theme/theme_provider.dart';
+import '../../../core/widgets/city_hero_logo.dart';
 
 /// Screen E2 — Înregistrare (Citizen auto-login to E3; Authority returns to E1 pending approval).
 class RegisterScreen extends StatefulWidget {
@@ -74,33 +76,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final isLoading = context.watch<AuthProvider>().isLoading;
+    final themeProvider = context.watch<ThemeProvider>();
     final theme = Theme.of(context);
     final isAuthority = _accountType == 'Authority';
 
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: Card(
-              elevation: 2,
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'Creează cont CityHero',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
+      body: Stack(
+        children: [
+          Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Center(
+                            child: CityHeroLogo(size: 48),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Creează cont CityHero',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
                       SegmentedButton<String>(
                         key: const Key('register_account_type_toggle'),
                         segments: const [
@@ -144,6 +152,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       TextFormField(
                         key: const Key('register_fullname_field'),
                         controller: _fullNameController,
+                        textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
                           labelText: 'Nume complet',
                           prefixIcon: Icon(Icons.badge_outlined),
@@ -161,6 +170,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         key: const Key('register_email_field'),
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
                           labelText: 'Email',
                           prefixIcon: Icon(Icons.email_outlined),
@@ -179,6 +189,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         key: const Key('register_password_field'),
                         controller: _passwordController,
                         obscureText: _obscurePassword,
+                        textInputAction: isAuthority
+                            ? TextInputAction.next
+                            : TextInputAction.done,
+                        onFieldSubmitted: (_) {
+                          if (!isAuthority) _submit();
+                        },
                         decoration: InputDecoration(
                           labelText: 'Parolă (minim 8 caractere)',
                           prefixIcon: const Icon(Icons.lock_outline),
@@ -206,6 +222,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         TextFormField(
                           key: const Key('register_institution_name_field'),
                           controller: _institutionNameController,
+                          textInputAction: TextInputAction.next,
                           decoration: const InputDecoration(
                             labelText: 'Nume instituție',
                             prefixIcon: Icon(Icons.account_balance_outlined),
@@ -223,6 +240,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           key: const Key('register_cif_field'),
                           controller: _fiscalCodeController,
                           keyboardType: TextInputType.number,
+                          textInputAction: TextInputAction.done,
+                          onFieldSubmitted: (_) => _submit(),
                           decoration: const InputDecoration(
                             labelText: 'CIF (doar cifre, 2–10 caractere)',
                             prefixIcon: Icon(Icons.numbers_outlined),
@@ -264,6 +283,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
           ),
         ),
+      ),
+          Positioned(
+            top: 12,
+            right: 12,
+            child: SafeArea(
+              child: IconButton(
+                key: const Key('auth_theme_toggle_button'),
+                tooltip: themeProvider.isDark
+                    ? 'Comută pe tema luminoasă'
+                    : 'Comută pe tema întunecată',
+                onPressed: themeProvider.toggle,
+                icon: Icon(
+                  themeProvider.isDark
+                      ? Icons.light_mode_outlined
+                      : Icons.dark_mode_outlined,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
