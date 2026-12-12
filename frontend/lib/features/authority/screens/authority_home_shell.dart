@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/auth/auth_provider.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/theme/report_colors.dart';
 import '../../../core/widgets/city_health_bar.dart';
+import '../../../core/widgets/filter_dropdown.dart';
 import '../../../core/widgets/role_app_scaffold.dart';
 import '../../citizen/models/report_models.dart';
 import '../../citizen/services/reports_service.dart';
@@ -25,6 +29,7 @@ class AuthorityHomeShell extends StatefulWidget {
 
 class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
   final _searchController = TextEditingController();
+  Timer? _searchDebounce;
 
   List<CategoryItem> _categories = [];
   List<ReportItem> _reports = [];
@@ -40,6 +45,8 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
   int _totalPages = 1;
 
   bool _loadingReports = true;
+  bool _hasLoadedReportsOnce = false;
+  int _reportsRequestSeq = 0;
   bool _loadingCityHealth = false;
   String? _errorMessage;
 
@@ -51,8 +58,24 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onSearchChanged(String _) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) _loadReports(targetPage: 1);
+    });
+  }
+
+  void _applyQuickFilter({String? status, required bool hideResolved}) {
+    setState(() {
+      _selectedStatus = status;
+      _hideResolved = hideResolved;
+    });
+    _loadReports(targetPage: 1);
   }
 
   Future<void> _loadAll() async {
@@ -87,6 +110,7 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
   }
 
   Future<void> _loadReports({int? targetPage}) async {
+    final reqId = ++_reportsRequestSeq;
     final pageToLoad = targetPage ?? _page;
     setState(() {
       _loadingReports = true;
@@ -104,7 +128,7 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
             page: pageToLoad,
             pageSize: _pageSize,
           );
-      if (!mounted) return;
+      if (!mounted || reqId != _reportsRequestSeq) return;
       final visibleItems = _hideResolved
           ? result.items.where((r) => isOpenReportStatus(r.status)).toList()
           : result.items;
@@ -116,19 +140,44 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
         _totalCount = adjustedTotal;
         _page = result.page;
         _totalPages = result.totalPages < 1 ? 1 : result.totalPages;
+        _hasLoadedReportsOnce = true;
       });
     } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _errorMessage = e.message);
+      if (!mounted || reqId != _reportsRequestSeq) return;
+      setState(() {
+        _errorMessage = e.message;
+        _hasLoadedReportsOnce = true;
+      });
     } catch (_) {
-      if (!mounted) return;
-      setState(
-        () => _errorMessage =
-            'Nu s-a putut încărca lista prioritizată de sesizări.',
-      );
+      if (!mounted || reqId != _reportsRequestSeq) return;
+      setState(() {
+        _errorMessage =
+            'Nu s-a putut încărca lista prioritizată de sesizări.';
+        _hasLoadedReportsOnce = true;
+      });
     } finally {
-      if (mounted) setState(() => _loadingReports = false);
+      if (mounted && reqId == _reportsRequestSeq) {
+        setState(() => _loadingReports = false);
+      }
     }
+  }
+
+  bool get _hasActiveFilters =>
+      _searchController.text.trim().isNotEmpty ||
+      _selectedCategoryId != null ||
+      _selectedStatus != null ||
+      !_hideResolved ||
+      _sortOrder != 'heat_desc';
+
+  void _resetFilters() {
+    _searchController.clear();
+    setState(() {
+      _selectedCategoryId = null;
+      _selectedStatus = null;
+      _hideResolved = true;
+      _sortOrder = 'heat_desc';
+    });
+    _loadReports(targetPage: 1);
   }
 
   Future<void> _openReportDetails(ReportItem report) async {
@@ -153,7 +202,8 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
         user?.institutionName ?? 'Panou Autoritate';
 
     return RoleAppScaffold(
-      title: 'CityHero — Panou Autoritate (E9)',
+      title: 'CityHero — Panou Autoritate',
+      compactTitle: 'Autoritate',
       actions: [
         IconButton(
           key: const Key('authority_refresh_button'),
@@ -204,8 +254,14 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           ),
           _buildFiltersBar(context),
+          SizedBox(
+            height: 2,
+            child: _loadingReports && _hasLoadedReportsOnce
+                ? const LinearProgressIndicator(minHeight: 2)
+                : null,
+          ),
           Expanded(
-            child: _loadingReports
+            child: _loadingReports && !_hasLoadedReportsOnce
                 ? const Center(child: CircularProgressIndicator())
                 : _errorMessage != null
                     ? Center(
@@ -233,12 +289,34 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
                         ? Center(
                             child: Padding(
                               padding: const EdgeInsets.all(24),
-                              child: Text(
-                                'Nu există sesizări pentru filtrele selectate.',
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.inbox_outlined,
+                                    size: 42,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    'Nu există sesizări pentru filtrele selectate.',
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.bodyLarge?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  if (_hasActiveFilters) ...[
+                                    const SizedBox(height: 12),
+                                    OutlinedButton.icon(
+                                      onPressed: _resetFilters,
+                                      icon: const Icon(
+                                        Icons.filter_alt_off_outlined,
+                                        size: 18,
+                                      ),
+                                      label: const Text('Resetează filtrele'),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                           )
@@ -258,11 +336,65 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
   }
 
   Widget _buildFiltersBar(BuildContext context) {
+    final isActivePreset = _selectedStatus == null && _hideResolved;
+    final isAllPreset = _selectedStatus == null && !_hideResolved;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                ChoiceChip(
+                  label: const Text('Active'),
+                  visualDensity: VisualDensity.compact,
+                  selected: isActivePreset,
+                  onSelected: (_) =>
+                      _applyQuickFilter(status: null, hideResolved: true),
+                ),
+                ChoiceChip(
+                  label: const Text('Noi'),
+                  visualDensity: VisualDensity.compact,
+                  selected: _selectedStatus == 'Registered',
+                  onSelected: (_) => _applyQuickFilter(
+                    status: 'Registered',
+                    hideResolved: true,
+                  ),
+                ),
+                ChoiceChip(
+                  label: const Text('În verificare'),
+                  visualDensity: VisualDensity.compact,
+                  selected: _selectedStatus == 'InReview',
+                  onSelected: (_) => _applyQuickFilter(
+                    status: 'InReview',
+                    hideResolved: true,
+                  ),
+                ),
+                ChoiceChip(
+                  label: const Text('În lucru'),
+                  visualDensity: VisualDensity.compact,
+                  selected: _selectedStatus == 'InProgress',
+                  onSelected: (_) => _applyQuickFilter(
+                    status: 'InProgress',
+                    hideResolved: true,
+                  ),
+                ),
+                ChoiceChip(
+                  label: const Text('Toate'),
+                  visualDensity: VisualDensity.compact,
+                  selected: isAllPreset,
+                  onSelected: (_) =>
+                      _applyQuickFilter(status: null, hideResolved: false),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: _searchController,
             builder: (_, value, _) => TextField(
@@ -284,18 +416,23 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
                       )
                     : null,
               ),
+              onChanged: _onSearchChanged,
               onSubmitted: (_) => _loadReports(targetPage: 1),
             ),
           ),
           const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                DropdownButton<int?>(
-                  key: const Key('authority_category_filter'),
+                FilterDropdown<int?>(
+                  dropdownKey: const Key('authority_category_filter'),
                   value: _selectedCategoryId,
-                  hint: const Text('Toate categoriile'),
+                  hint: 'Toate categoriile',
+                  icon: Icons.category_outlined,
                   items: [
                     const DropdownMenuItem<int?>(
                       value: null,
@@ -313,11 +450,11 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
                     _loadReports(targetPage: 1);
                   },
                 ),
-                const SizedBox(width: 12),
-                DropdownButton<String?>(
-                  key: const Key('authority_status_filter'),
+                FilterDropdown<String?>(
+                  dropdownKey: const Key('authority_status_filter'),
                   value: _selectedStatus,
-                  hint: const Text('Toate stările'),
+                  hint: 'Toate stările',
+                  icon: Icons.flag_outlined,
                   items: const [
                     DropdownMenuItem<String?>(
                       value: null,
@@ -358,10 +495,11 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
                     _loadReports(targetPage: 1);
                   },
                 ),
-                const SizedBox(width: 12),
-                DropdownButton<String>(
-                  key: const Key('authority_sort_dropdown'),
+                FilterDropdown<String>(
+                  dropdownKey: const Key('authority_sort_dropdown'),
                   value: _sortOrder,
+                  hint: 'Sortare',
+                  icon: Icons.sort_rounded,
                   items: const [
                     DropdownMenuItem(
                       value: 'heat_desc',
@@ -387,7 +525,6 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
                     }
                   },
                 ),
-                const SizedBox(width: 12),
                 FilterChip(
                   key: const Key('authority_hide_resolved_chip'),
                   label: const Text('Ascunde închise'),
@@ -405,6 +542,13 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
                     _loadReports(targetPage: 1);
                   },
                 ),
+                if (_hasActiveFilters)
+                  TextButton.icon(
+                    key: const Key('authority_reset_filters_button'),
+                    onPressed: _resetFilters,
+                    icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+                    label: const Text('Resetează'),
+                  ),
               ],
             ),
           ),
@@ -422,6 +566,7 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
           child: SingleChildScrollView(
             child: DataTable(
               key: const Key('authority_reports_table'),
+              showCheckboxColumn: false,
               columnSpacing: 18,
               horizontalMargin: 16,
               columns: const [
@@ -436,19 +581,12 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
               ],
               rows: _reports.map((report) {
                 return DataRow(
+                  onSelectChanged: (_) => _openReportDetails(report),
                   cells: [
                     DataCell(
-                      Chip(
-                        avatar: const Icon(
-                          Icons.local_fire_department_rounded,
-                          size: 16,
-                          color: Colors.deepOrange,
-                        ),
-                        label: Text(
-                          '${report.heatScore}',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        visualDensity: VisualDensity.compact,
+                      HeatScoreBadge(
+                        heatScore: report.heatScore,
+                        compact: true,
                       ),
                     ),
                     DataCell(Text(report.categoryName)),
@@ -466,19 +604,7 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
                     DataCell(
                       Text('+${report.confirmations} / -${report.denials}'),
                     ),
-                    DataCell(
-                      Chip(
-                        label: Text(report.statusLabelRo),
-                        visualDensity: VisualDensity.compact,
-                        backgroundColor:
-                            statusColor(report.status).withValues(alpha: 0.15),
-                        labelStyle: TextStyle(
-                          fontSize: 12,
-                          color: statusColor(report.status),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
+                    DataCell(StatusPill(status: report.status)),
                     DataCell(Text(formatReportDate(report.createdAt))),
                     DataCell(
                       FilledButton.tonalIcon(
@@ -522,33 +648,9 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
                   children: [
                     Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.deepOrange.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.local_fire_department_rounded,
-                                size: 14,
-                                color: Colors.deepOrange,
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                '${report.heatScore}',
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: Colors.deepOrange.shade800,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
+                        HeatScoreBadge(
+                          heatScore: report.heatScore,
+                          compact: true,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -561,16 +663,7 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Chip(
-                          label: Text(report.statusLabelRo),
-                          visualDensity: VisualDensity.compact,
-                          backgroundColor: statusColor(report.status)
-                              .withValues(alpha: 0.15),
-                          labelStyle: TextStyle(
-                            fontSize: 12,
-                            color: statusColor(report.status),
-                          ),
-                        ),
+                        StatusPill(status: report.status),
                       ],
                     ),
                     const SizedBox(height: 6),

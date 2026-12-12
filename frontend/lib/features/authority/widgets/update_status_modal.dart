@@ -2,9 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/theme/report_colors.dart';
+import '../../../core/widgets/filter_dropdown.dart';
 import '../../citizen/models/report_models.dart';
 import '../../citizen/services/reports_service.dart';
-import '../../citizen/widgets/report_preview_sheet.dart';
 
 /// Screen E11 — Modal actualizare stare sesizare (tranziții legale + notă obligatorie pentru cetățeni).
 Future<UpdateReportStatusResult?> showUpdateStatusModal(
@@ -84,11 +85,11 @@ class _UpdateStatusDialogState extends State<_UpdateStatusDialog> {
     final theme = Theme.of(context);
     final allowed = widget.report.allowedNextStatuses;
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final dialogWidth = (screenWidth - 64).clamp(280.0, 480.0);
+    final dialogWidth = (screenWidth - 48).clamp(280.0, 480.0);
 
     return AlertDialog(
       key: const Key('update_status_dialog'),
-      title: Text('Actualizare stare #${widget.report.id} (E11)'),
+      title: Text('Actualizare stare #${widget.report.id}'),
       content: SizedBox(
         width: dialogWidth,
         child: SingleChildScrollView(
@@ -98,52 +99,101 @@ class _UpdateStatusDialogState extends State<_UpdateStatusDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      'Stare curentă:',
-                      style: theme.textTheme.bodyMedium?.copyWith(
+                if (allowed.length == 1) ...[
+                  Wrap(
+                    key: const Key('status_single_transition_display'),
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        'Tranziție:',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      StatusPill(status: widget.report.status),
+                      Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 16,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
+                      StatusPill(status: allowed.first),
+                    ],
+                  ),
+                ] else ...[
+                  Row(
+                    children: [
+                      Text(
+                        'Stare curentă:',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      StatusPill(status: widget.report.status),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Stare nouă *',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
                     ),
-                    const SizedBox(width: 8),
-                    Chip(
-                      label: Text(widget.report.statusLabelRo),
-                      visualDensity: VisualDensity.compact,
-                      backgroundColor: statusColor(widget.report.status)
-                          .withValues(alpha: 0.15),
-                      labelStyle: TextStyle(
-                        color: statusColor(widget.report.status),
-                        fontWeight: FontWeight.w600,
+                  ),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(
+                      width: 210,
+                      child: FormSelectDropdown<String>(
+                        fieldKey: const Key('status_transition_dropdown'),
+                        value: _selectedStatus,
+                        items: allowed.map((s) {
+                          final color = statusColorFor(s, theme.brightness);
+                          return DropdownMenuItem<String>(
+                            value: s,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    color: color,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    reportStatusLabelRo(s),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: _submitting
+                            ? null
+                            : (v) {
+                                if (v != null) {
+                                  setState(() => _selectedStatus = v);
+                                }
+                              },
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                DropdownButtonFormField<String>(
-                  key: const Key('status_transition_dropdown'),
-                  initialValue: _selectedStatus,
-                  decoration: const InputDecoration(
-                    labelText: 'Stare nouă *',
-                    border: OutlineInputBorder(),
                   ),
-                  items: allowed
-                      .map(
-                        (s) => DropdownMenuItem<String>(
-                          value: s,
-                          child: Text(reportStatusLabelRo(s)),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: _submitting
-                      ? null
-                      : (v) {
-                          if (v != null) {
-                            setState(() => _selectedStatus = v);
-                          }
-                        },
+                ],
+                const SizedBox(height: 16),
+                Text(
+                  'Notă explicativă pentru cetățeni *',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 6),
                 TextFormField(
                   key: const Key('status_note_field'),
                   controller: _noteController,
@@ -151,10 +201,8 @@ class _UpdateStatusDialogState extends State<_UpdateStatusDialog> {
                   maxLines: 4,
                   maxLength: 500,
                   decoration: const InputDecoration(
-                    labelText: 'Notă explicativă pentru cetățeni *',
                     hintText:
                         'Ex: Echipa de intervenție a fost trimisă pe teren / lucrarea a fost finalizată.',
-                    border: OutlineInputBorder(),
                     alignLabelWithHint: true,
                   ),
                   validator: (value) {
@@ -196,7 +244,7 @@ class _UpdateStatusDialogState extends State<_UpdateStatusDialog> {
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(Icons.save_rounded),
+              : const Icon(Icons.save_rounded, size: 18),
           label: const Text('Salvează starea'),
         ),
       ],
