@@ -7,6 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/theme/report_colors.dart';
+import '../../../core/widgets/city_map_tiles.dart';
+import '../../../core/widgets/filter_dropdown.dart';
 import '../../../core/widgets/role_app_scaffold.dart';
 import '../models/report_models.dart';
 import '../services/reports_service.dart';
@@ -118,8 +121,15 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
       );
       if (!mounted) return;
       final point = LatLng(pos.latitude, pos.longitude);
-      setState(() => _selectedPoint = point);
-      _mapController.move(point, 16.0);
+      setState(() {
+        _selectedPoint = point;
+        if (pos.accuracy > 500) {
+          final km = (pos.accuracy / 1000).toStringAsFixed(1);
+          _errorMessage =
+              'Locația din browser are precizie redusă (~$km km, estimare pe IP fără cip GPS). Poți ajusta pin-ul manual pe hartă.';
+        }
+      });
+      _mapController.move(point, pos.accuracy > 5000 ? 13.0 : 16.0);
     } catch (_) {
       if (!mounted) return;
       setState(() => _errorMessage =
@@ -286,7 +296,8 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
     final theme = Theme.of(context);
 
     return RoleAppScaffold(
-      title: 'Raportează o problemă (E5)',
+      title: 'Raportează o problemă',
+      compactTitle: 'Raportează',
       body: SafeArea(
         top: false,
         child: Center(
@@ -363,28 +374,33 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                                 initialZoom: 16.0,
                                 minZoom: 5.0,
                                 maxZoom: 19.0,
+                                backgroundColor: mapBackgroundColor(context),
                                 onTap: (_, point) =>
                                     setState(() => _selectedPoint = point),
                               ),
                               children: [
                                 if (!widget.disableNetworkTiles)
-                                  TileLayer(
-                                    urlTemplate:
-                                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                    userAgentPackageName: 'ro.cityhero.app',
-                                    maxNativeZoom: 19,
-                                    panBuffer: 0,
-                                  ),
+                                  ...buildAdaptiveTileLayers(context),
                                 MarkerLayer(
                                   markers: [
                                     Marker(
                                       point: _selectedPoint,
-                                      width: 42,
-                                      height: 42,
-                                      child: const Icon(
-                                        Icons.location_pin,
-                                        size: 42,
-                                        color: Colors.red,
+                                      width: 44,
+                                      height: 46,
+                                      alignment: Alignment.topCenter,
+                                      child: DraftPinMarker(
+                                        key: const Key('e5_draft_pin_marker'),
+                                        categoryId: _selectedCategoryId ?? 0,
+                                        categoryName: _categories
+                                                .where(
+                                                  (c) =>
+                                                      c.id ==
+                                                      _selectedCategoryId,
+                                                )
+                                                .map((c) => c.name)
+                                                .firstOrNull ??
+                                            '',
+                                        severity: _severity,
                                       ),
                                     ),
                                   ],
@@ -452,27 +468,32 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                   const SizedBox(height: 6),
                   _loadingCategories
                       ? const LinearProgressIndicator()
-                      : DropdownButtonFormField<int>(
-                          key: const Key('report_category_dropdown'),
+                      : FormField<int>(
                           initialValue: _selectedCategoryId,
-                          decoration: const InputDecoration(
-                            isDense: true,
-                            border: OutlineInputBorder(),
-                            prefixIcon: Icon(Icons.category_outlined),
+                          validator: (_) => _selectedCategoryId == null
+                              ? 'Selectați o categorie.'
+                              : null,
+                          builder: (field) => FormSelectDropdown<int>(
+                            fieldKey: const Key('report_category_dropdown'),
+                            value: _selectedCategoryId,
+                            placeholder: 'Selectați o categorie',
+                            prefixIcon: Icons.category_outlined,
+                            errorText: field.errorText,
+                            items: _categories
+                                .map(
+                                  (c) => DropdownMenuItem<int>(
+                                    value: c.id,
+                                    child: Text(c.name),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: _submitting
+                                ? null
+                                : (v) {
+                                    setState(() => _selectedCategoryId = v);
+                                    field.didChange(v);
+                                  },
                           ),
-                          items: _categories
-                              .map(
-                                (c) => DropdownMenuItem<int>(
-                                  value: c.id,
-                                  child: Text(c.name),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: _submitting
-                              ? null
-                              : (v) => setState(() => _selectedCategoryId = v),
-                          validator: (v) =>
-                              v == null ? 'Selectați o categorie.' : null,
                         ),
                   const SizedBox(height: 12),
                   // 3. Severity (1..5)
@@ -488,11 +509,18 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                     runSpacing: 6,
                     children: List.generate(5, (idx) {
                       final sev = idx + 1;
+                      final sevColor =
+                          severityColorFor(sev, theme.brightness);
+                      final selected = _severity == sev;
                       return ChoiceChip(
                         key: Key('severity_chip_$sev'),
                         visualDensity: VisualDensity.compact,
                         label: Text(severityLabelRo(sev)),
-                        selected: _severity == sev,
+                        selected: selected,
+                        selectedColor: sevColor.withValues(alpha: 0.2),
+                        side: selected
+                            ? BorderSide(color: sevColor, width: 1.4)
+                            : null,
                         onSelected: _submitting
                             ? null
                             : (_) => setState(() => _severity = sev),
