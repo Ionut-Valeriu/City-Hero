@@ -36,8 +36,17 @@ services:
       APPLY_MIGRATIONS: "true"
       ConnectionStrings__DefaultConnection: "Server=cityhero-db,1433;Database=CityHeroDB;User Id=sa;Password=${DB_PASSWORD:?DB_PASSWORD must be set in .env};TrustServerCertificate=True;"
       JWT_KEY: ${JWT_KEY:?JWT_KEY must be set in .env}
+      ADMIN_SEED_PASSWORD: ${ADMIN_SEED_PASSWORD:-}
+      SEED_EPIC1_DEMO: ${SEED_EPIC1_DEMO:-false}
+      DEMO_SEED_PASSWORD: ${DEMO_SEED_PASSWORD:-}
       PHOTOS_PATH: /app/photos
       PhotoStorage__RootPath: /app/photos
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
     volumes:
       - photos:/app/photos
     networks:
