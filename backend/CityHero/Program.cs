@@ -160,6 +160,22 @@ if (string.Equals(Environment.GetEnvironmentVariable("APPLY_MIGRATIONS"), "true"
             await Task.Delay(TimeSpan.FromSeconds(2));
         }
     }
+
+    var adminPasswordOverride = Environment.GetEnvironmentVariable("ADMIN_SEED_PASSWORD");
+    if (!string.IsNullOrWhiteSpace(adminPasswordOverride))
+    {
+        var passwordService = scope.ServiceProvider.GetRequiredService<IPasswordService>();
+        await Epic1DemoSeeder.ApplyAdminPasswordOverrideAsync(db, passwordService, adminPasswordOverride, startupLogger);
+    }
+
+    if (string.Equals(Environment.GetEnvironmentVariable("SEED_EPIC1_DEMO"), "true", StringComparison.OrdinalIgnoreCase))
+    {
+        var userRepository = scope.ServiceProvider.GetRequiredService<IUserRepository>();
+        var reportRepository = scope.ServiceProvider.GetRequiredService<IReportRepository>();
+        var passwordService = scope.ServiceProvider.GetRequiredService<IPasswordService>();
+        var demoPassword = Environment.GetEnvironmentVariable("DEMO_SEED_PASSWORD");
+        await Epic1DemoSeeder.SeedAsync(db, userRepository, reportRepository, passwordService, demoPassword, startupLogger);
+    }
 }
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
@@ -174,18 +190,17 @@ if (app.Environment.IsDevelopment())
     });
     app.UseCors("DevFrontend");
 
-    // Development-only optional admin password override via gitignored environment variable.
-    var devAdminPassword = Environment.GetEnvironmentVariable("ADMIN_SEED_PASSWORD");
-    if (!string.IsNullOrWhiteSpace(devAdminPassword))
+    // Development-only fallback if APPLY_MIGRATIONS is not enabled on startup.
+    if (!string.Equals(Environment.GetEnvironmentVariable("APPLY_MIGRATIONS"), "true", StringComparison.OrdinalIgnoreCase))
     {
-        using var scope = app.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<CityHeroDbContext>();
-        var passwordService = scope.ServiceProvider.GetRequiredService<IPasswordService>();
-        var admin = await db.Users.FirstOrDefaultAsync(u => u.Email == "admin@cityhero.ro");
-        if (admin is not null)
+        var devAdminPassword = Environment.GetEnvironmentVariable("ADMIN_SEED_PASSWORD");
+        if (!string.IsNullOrWhiteSpace(devAdminPassword))
         {
-            admin.PasswordHash = passwordService.HashPassword(admin, devAdminPassword);
-            await db.SaveChangesAsync();
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<CityHeroDbContext>();
+            var passwordService = scope.ServiceProvider.GetRequiredService<IPasswordService>();
+            var startupLogger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("StartupSeed");
+            await Epic1DemoSeeder.ApplyAdminPasswordOverrideAsync(db, passwordService, devAdminPassword, startupLogger);
         }
     }
 }
@@ -204,6 +219,20 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "healthy" })).AllowAnonymous();
+app.MapGet("/health/ready", async (CityHeroDbContext db, CancellationToken ct) =>
+{
+    try
+    {
+        var connected = await db.Database.CanConnectAsync(ct);
+        return connected
+            ? Results.Ok(new { status = "ready", database = "connected" })
+            : Results.Json(new { status = "unready", database = "disconnected" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+    catch
+    {
+        return Results.Json(new { status = "unready", database = "error" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+}).AllowAnonymous();
 app.MapControllers();
 
 if (hasWebBundle)
