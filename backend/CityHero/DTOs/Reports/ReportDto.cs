@@ -15,4 +15,7 @@ public record ReportDto(
     DateTime StatusDate,
     int Confirmations,
     int Denials,
-    int HeatScore);
+    int HeatScore,
+    string? ZoneName = null,
+    string? AssignedInstitutionName = null,
+    bool DispatchedByEmail = false);

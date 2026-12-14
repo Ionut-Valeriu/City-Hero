@@ -8,4 +8,8 @@ public record InstitutionMemberDto(
     string InstitutionName,
     string FiscalCode,
     DateTime CreatedAt,
-    DateTime? ApprovedAt);
+    DateTime? ApprovedAt,
+    List<int>? ZoneIds = null,
+    List<string>? ZoneNames = null,
+    List<int>? CategoryIds = null,
+    List<string>? CategoryNames = null);

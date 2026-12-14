@@ -17,6 +17,7 @@ public interface IReportService
     Task<UpdateReportStatusResponse> UpdateStatusAsync(int authorityUserId, int reportId, UpdateReportStatusRequest request, CancellationToken ct = default);
     Task<List<ReportDto>> GetReportsAsync(ReportQueryParameters query, CancellationToken ct = default);
     Task<PagedReportsDto> GetPagedReportsAsync(ReportQueryParameters query, CancellationToken ct = default);
+    Task<PagedReportsDto> GetAuthorityPagedReportsAsync(int authorityUserId, ReportQueryParameters query, string scope = "assigned", CancellationToken ct = default);
     Task<ReportDto> GetReportByIdAsync(int reportId, CancellationToken ct = default);
     Task<ReportDetailsDto> GetReportDetailsAsync(int reportId, int? callerUserId = null, CancellationToken ct = default);
     Task<List<ReportHistoryItemDto>> GetReportHistoryAsync(int reportId, CancellationToken ct = default);

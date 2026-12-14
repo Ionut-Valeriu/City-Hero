@@ -11,7 +11,8 @@ public partial class ReportService(
     ICategoryRepository categoryRepository,
     IReportRepository reportRepository,
     IProfileRepository profileRepository,
-    IPhotoStorageService? photoStorageService = null) : IReportService
+    IPhotoStorageService? photoStorageService = null,
+    IAuthorityRoutingService? routingService = null) : IReportService
 {
     public const double AutoConfirmRadiusMeters = 10.0;
     public const double DuplicateWarningRadiusMeters = 50.0;
@@ -159,12 +160,25 @@ public partial class ReportService(
         var xpAfterCreate = scoreAfterCreate?.Xp ?? 0;
         var levelAfterCreate = scoreAfterCreate?.Level ?? 1;
 
+        var emailDispatch = routingService is not null
+            ? await routingService.DispatchFallbackEmailIfNeededAsync(created, ct)
+            : null;
+        var snapshot = routingService is not null
+            ? (await routingService.GetRoutingSnapshotsAsync([created], ct)).GetValueOrDefault(created.Id)
+            : null;
+
+        var createdMessage = emailDispatch is not null
+            ? $"Sesizarea a fost înregistrată și transmisă automat pe email către {emailDispatch.RecipientInstitution} ({emailDispatch.RecipientEmail})."
+            : snapshot?.AssignedInstitutionName is not null
+                ? $"Sesizarea a fost înregistrată și direcționată către {snapshot.AssignedInstitutionName}{(snapshot.ZoneName is not null ? $" ({snapshot.ZoneName})" : string.Empty)}."
+                : "Sesizarea a fost înregistrată cu succes!";
+
         return new ReportSubmissionResult(
             StatusCodes.Status201Created,
             SuccessBody: new CreateReportResponse(
                 Outcome: "Created",
-                Message: "Sesizarea a fost înregistrată cu succes!",
-                Report: ToDto(created),
+                Message: createdMessage,
+                Report: ToDto(created, snapshot),
                 CurrentXp: xpAfterCreate,
                 CurrentLevel: levelAfterCreate,
                 LeveledUp: levelAfterCreate > previousLevel));
@@ -309,7 +323,13 @@ public partial class ReportService(
     public async Task<List<ReportDto>> GetReportsAsync(ReportQueryParameters query, CancellationToken ct = default)
     {
         var reports = await reportRepository.QueryAsync(query, ct);
-        return reports.Select(ToDto).ToList();
+        if (routingService is null || reports.Count == 0)
+        {
+            return reports.Select(r => ToDto(r)).ToList();
+        }
+
+        var snapshots = await routingService.GetRoutingSnapshotsAsync(reports, ct);
+        return reports.Select(r => ToDto(r, snapshots.GetValueOrDefault(r.Id))).ToList();
     }
 
     public async Task<PagedReportsDto> GetPagedReportsAsync(ReportQueryParameters query, CancellationToken ct = default)
@@ -322,8 +342,44 @@ public partial class ReportService(
         var reports = await reportRepository.QueryAsync(pagedQuery, ct);
         var totalPages = totalCount == 0 ? 1 : (int)Math.Ceiling(totalCount / (double)pageSize);
 
+        var snapshots = routingService is not null && reports.Count > 0
+            ? await routingService.GetRoutingSnapshotsAsync(reports, ct)
+            : [];
+
         return new PagedReportsDto(
-            Items: reports.Select(ToDto).ToList(),
+            Items: reports.Select(r => ToDto(r, snapshots.GetValueOrDefault(r.Id))).ToList(),
+            TotalCount: totalCount,
+            Page: page,
+            PageSize: pageSize,
+            TotalPages: totalPages);
+    }
+
+    public async Task<PagedReportsDto> GetAuthorityPagedReportsAsync(
+        int authorityUserId,
+        ReportQueryParameters query,
+        string scope = "assigned",
+        CancellationToken ct = default)
+    {
+        if (routingService is null || string.Equals(scope, "all", StringComparison.OrdinalIgnoreCase))
+        {
+            return await GetPagedReportsAsync(query, ct);
+        }
+
+        var page = Math.Max(1, query.Page ?? 1);
+        var pageSize = Math.Clamp(query.PageSize ?? 20, 1, 100);
+        var unfilteredQuery = query with { Page = null, PageSize = null };
+        var allMatching = await reportRepository.QueryAsync(unfilteredQuery, ct);
+        var scoped = await routingService.FilterReportsForAuthorityAsync(authorityUserId, allMatching, ct);
+
+        var totalCount = scoped.Count;
+        var totalPages = totalCount == 0 ? 1 : (int)Math.Ceiling(totalCount / (double)pageSize);
+        var pageItems = scoped.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        var snapshots = pageItems.Count > 0
+            ? await routingService.GetRoutingSnapshotsAsync(pageItems, ct)
+            : [];
+
+        return new PagedReportsDto(
+            Items: pageItems.Select(r => ToDto(r, snapshots.GetValueOrDefault(r.Id))).ToList(),
             TotalCount: totalCount,
             Page: page,
             PageSize: pageSize,
@@ -365,6 +421,10 @@ public partial class ReportService(
             currentUserVote = await reportRepository.GetUserVoteAsync(callerUserId.Value, reportId, ct);
         }
 
+        var snapshot = routingService is not null
+            ? (await routingService.GetRoutingSnapshotsAsync([report], ct)).GetValueOrDefault(report.Id)
+            : null;
+
         return new ReportDetailsDto(
             Id: report.Id,
             CategoryId: report.CategoryId,
@@ -383,7 +443,10 @@ public partial class ReportService(
             History: history,
             LatestAuthorityNote: latestAuthorityNote,
             CurrentUserVote: currentUserVote,
-            IsOwnReport: callerUserId.HasValue && report.AuthorId == callerUserId.Value);
+            IsOwnReport: callerUserId.HasValue && report.AuthorId == callerUserId.Value,
+            ZoneName: snapshot?.ZoneName,
+            AssignedInstitutionName: snapshot?.AssignedInstitutionName,
+            EmailDispatch: snapshot?.EmailDispatch);
     }
 
     public async Task<List<ReportHistoryItemDto>> GetReportHistoryAsync(int reportId, CancellationToken ct = default)
@@ -459,7 +522,9 @@ public partial class ReportService(
     }
 
     /// Maps internal view row to strictly GDPR-anonymous public DTO.
-    public static ReportDto ToDto(ReportDetailView r) =>
+    public static ReportDto ToDto(ReportDetailView r) => ToDto(r, null);
+
+    public static ReportDto ToDto(ReportDetailView r, ReportRoutingSnapshot? routing) =>
         new(
             r.Id,
             r.CategoryId,
@@ -474,7 +539,10 @@ public partial class ReportService(
             DateTime.SpecifyKind(r.StatusDate, DateTimeKind.Utc),
             r.Confirmations,
             r.Denials,
-            r.HeatScore);
+            r.HeatScore,
+            routing?.ZoneName,
+            routing?.AssignedInstitutionName,
+            routing?.EmailDispatch is not null);
 
     public static ReportHistoryItemDto ToHistoryDto(ReportHistoryView h) =>
         new(

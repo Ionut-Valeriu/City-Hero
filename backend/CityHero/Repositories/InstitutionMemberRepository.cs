@@ -11,7 +11,12 @@ public class InstitutionMemberRepository(CityHeroDbContext dbContext) : IInstitu
         IQueryable<InstitutionMember> query = dbContext.InstitutionMembers
             .AsNoTracking()
             .Include(m => m.User)
-            .Include(m => m.Institution);
+            .Include(m => m.Institution)
+                .ThenInclude(i => i.InstitutionZones)
+                    .ThenInclude(iz => iz.Zone)
+            .Include(m => m.Institution)
+                .ThenInclude(i => i.InstitutionCategories)
+                    .ThenInclude(ic => ic.Category);
 
         query = status?.Trim().ToLowerInvariant() switch
         {
@@ -31,6 +36,11 @@ public class InstitutionMemberRepository(CityHeroDbContext dbContext) : IInstitu
         return dbContext.InstitutionMembers
             .Include(m => m.User)
             .Include(m => m.Institution)
+                .ThenInclude(i => i.InstitutionZones)
+                    .ThenInclude(iz => iz.Zone)
+            .Include(m => m.Institution)
+                .ThenInclude(i => i.InstitutionCategories)
+                    .ThenInclude(ic => ic.Category)
             .FirstOrDefaultAsync(m => m.UserId == userId, ct);
     }
 
