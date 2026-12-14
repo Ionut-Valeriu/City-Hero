@@ -90,6 +90,8 @@ class AuthProvider extends ChangeNotifier {
     required String password,
     String? institutionName,
     String? fiscalCode,
+    List<int>? requestedZoneIds,
+    List<int>? requestedCategoryIds,
   }) async {
     _isLoading = true;
     notifyListeners();
@@ -102,6 +104,8 @@ class AuthProvider extends ChangeNotifier {
         password: password,
         institutionName: institutionName,
         fiscalCode: fiscalCode,
+        requestedZoneIds: requestedZoneIds,
+        requestedCategoryIds: requestedCategoryIds,
       );
 
       if (result.token != null && !result.pendingApproval) {

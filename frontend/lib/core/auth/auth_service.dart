@@ -27,17 +27,26 @@ class AuthService {
     required String password,
     String? institutionName,
     String? fiscalCode,
+    List<int>? requestedZoneIds,
+    List<int>? requestedCategoryIds,
   }) async {
+    final payload = <String, dynamic>{
+      'accountType': accountType,
+      'fullName': fullName.trim(),
+      'email': email.trim(),
+      'password': password,
+      'institutionName': institutionName?.trim(),
+      'fiscalCode': fiscalCode?.trim(),
+    };
+    if (requestedZoneIds != null && requestedZoneIds.isNotEmpty) {
+      payload['requestedZoneIds'] = requestedZoneIds;
+    }
+    if (requestedCategoryIds != null && requestedCategoryIds.isNotEmpty) {
+      payload['requestedCategoryIds'] = requestedCategoryIds;
+    }
     final data = await _apiClient.post(
       '/api/auth/register',
-      data: {
-        'accountType': accountType,
-        'fullName': fullName.trim(),
-        'email': email.trim(),
-        'password': password,
-        'institutionName': institutionName?.trim(),
-        'fiscalCode': fiscalCode?.trim(),
-      },
+      data: payload,
     );
     return AuthResult.fromJson(data as Map<String, dynamic>);
   }

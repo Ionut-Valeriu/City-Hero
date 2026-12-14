@@ -90,6 +90,10 @@ class InstitutionMember {
   final String fiscalCode;
   final DateTime createdAt;
   final DateTime? approvedAt;
+  final List<int> zoneIds;
+  final List<String> zoneNames;
+  final List<int> categoryIds;
+  final List<String> categoryNames;
 
   const InstitutionMember({
     required this.userId,
@@ -100,9 +104,20 @@ class InstitutionMember {
     required this.fiscalCode,
     required this.createdAt,
     this.approvedAt,
+    this.zoneIds = const [],
+    this.zoneNames = const [],
+    this.categoryIds = const [],
+    this.categoryNames = const [],
   });
 
   bool get isApproved => approvedAt != null;
+
+  String get coverageSummary {
+    final zonesPart = zoneNames.isEmpty ? 'Tot orașul' : zoneNames.join(', ');
+    final catsPart =
+        categoryNames.isEmpty ? 'Toate categoriile' : categoryNames.join(', ');
+    return '$zonesPart • $catsPart';
+  }
 
   factory InstitutionMember.fromJson(Map<String, dynamic> json) {
     return InstitutionMember(
@@ -116,6 +131,18 @@ class InstitutionMember {
       approvedAt: json['approvedAt'] != null
           ? DateTime.parse(json['approvedAt'] as String)
           : null,
+      zoneIds: (json['zoneIds'] as List<dynamic>? ?? const [])
+          .map((e) => (e as num).toInt())
+          .toList(),
+      zoneNames: (json['zoneNames'] as List<dynamic>? ?? const [])
+          .map((e) => e as String)
+          .toList(),
+      categoryIds: (json['categoryIds'] as List<dynamic>? ?? const [])
+          .map((e) => (e as num).toInt())
+          .toList(),
+      categoryNames: (json['categoryNames'] as List<dynamic>? ?? const [])
+          .map((e) => e as String)
+          .toList(),
     );
   }
 }
