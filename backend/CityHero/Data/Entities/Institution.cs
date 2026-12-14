@@ -7,4 +7,6 @@ public class Institution
     public string FiscalCode { get; set; } = string.Empty;
 
     public ICollection<InstitutionMember> Members { get; set; } = [];
+    public ICollection<InstitutionZone> InstitutionZones { get; set; } = [];
+    public ICollection<InstitutionCategory> InstitutionCategories { get; set; } = [];
 }

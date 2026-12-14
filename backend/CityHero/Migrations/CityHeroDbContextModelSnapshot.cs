@@ -46,6 +46,73 @@ namespace CityHero.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CityHero.Data.Entities.CoverageZone", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<bool>("IsCityWide")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("PolygonJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_CoverageZones_Code");
+
+                    b.ToTable("CoverageZones", (string)null);
+                });
+
+            modelBuilder.Entity("CityHero.Data.Entities.ExternalAuthorityContact", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("InstitutionName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("ZoneId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("ZoneId");
+
+                    b.ToTable("ExternalAuthorityContacts", (string)null);
+                });
+
             modelBuilder.Entity("CityHero.Data.Entities.Institution", b =>
                 {
                     b.Property<int>("Id")
@@ -76,6 +143,21 @@ namespace CityHero.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CityHero.Data.Entities.InstitutionCategory", b =>
+                {
+                    b.Property<int>("InstitutionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.HasKey("InstitutionId", "CategoryId");
+
+                    b.HasIndex("CategoryId");
+
+                    b.ToTable("InstitutionCategories", (string)null);
+                });
+
             modelBuilder.Entity("CityHero.Data.Entities.InstitutionMember", b =>
                 {
                     b.Property<int>("UserId")
@@ -97,6 +179,21 @@ namespace CityHero.Migrations
                         });
 
                     b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("CityHero.Data.Entities.InstitutionZone", b =>
+                {
+                    b.Property<int>("InstitutionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ZoneId")
+                        .HasColumnType("int");
+
+                    b.HasKey("InstitutionId", "ZoneId");
+
+                    b.HasIndex("ZoneId");
+
+                    b.ToTable("InstitutionZones", (string)null);
                 });
 
             modelBuilder.Entity("CityHero.Data.Entities.Report", b =>
@@ -220,6 +317,50 @@ namespace CityHero.Migrations
                     b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
+            modelBuilder.Entity("CityHero.Data.Entities.ReportEmailDispatch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ErrorMessage")
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("RecipientEmail")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("RecipientInstitution")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("ReportId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("SentAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("ZoneName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportId", "RecipientEmail")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_ReportEmailDispatches_Report_Email");
+
+                    b.ToTable("ReportEmailDispatches", (string)null);
+                });
+
             modelBuilder.Entity("CityHero.Data.Entities.Role", b =>
                 {
                     b.Property<string>("Code")
@@ -322,6 +463,167 @@ namespace CityHero.Migrations
                     b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
+            modelBuilder.Entity("CityHero.Data.Views.CityHealthView", b =>
+                {
+                    b.Property<int>("CityHealth")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Tier")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("vCityHealth", (string)null);
+                });
+
+            modelBuilder.Entity("CityHero.Data.Views.ReportDetailView", b =>
+                {
+                    b.Property<int>("AuthorId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CategoryName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Confirmations")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Denials")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("HeatScore")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Latitude")
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<decimal>("Longitude")
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<string>("PhotoPath")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte>("Severity")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("StatusDate")
+                        .HasColumnType("datetime2");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("vReportDetails", (string)null);
+                });
+
+            modelBuilder.Entity("CityHero.Data.Views.ReportHistoryView", b =>
+                {
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("Id")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("InstitutionName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ReportId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("vReportHistory", (string)null);
+                });
+
+            modelBuilder.Entity("CityHero.Data.Views.UserScoreView", b =>
+                {
+                    b.Property<int>("CreatedReports")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ResolvedReports")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Votes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Xp")
+                        .HasColumnType("int");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("vUserScores", (string)null);
+                });
+
+            modelBuilder.Entity("CityHero.Data.Entities.ExternalAuthorityContact", b =>
+                {
+                    b.HasOne("CityHero.Data.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("CityHero.Data.Entities.CoverageZone", "Zone")
+                        .WithMany("ExternalContacts")
+                        .HasForeignKey("ZoneId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+
+                    b.Navigation("Zone");
+                });
+
+            modelBuilder.Entity("CityHero.Data.Entities.InstitutionCategory", b =>
+                {
+                    b.HasOne("CityHero.Data.Entities.Category", "Category")
+                        .WithMany("InstitutionCategories")
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CityHero.Data.Entities.Institution", "Institution")
+                        .WithMany("InstitutionCategories")
+                        .HasForeignKey("InstitutionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+
+                    b.Navigation("Institution");
+                });
+
             modelBuilder.Entity("CityHero.Data.Entities.InstitutionMember", b =>
                 {
                     b.HasOne("CityHero.Data.Entities.Institution", "Institution")
@@ -339,6 +641,25 @@ namespace CityHero.Migrations
                     b.Navigation("Institution");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("CityHero.Data.Entities.InstitutionZone", b =>
+                {
+                    b.HasOne("CityHero.Data.Entities.Institution", "Institution")
+                        .WithMany("InstitutionZones")
+                        .HasForeignKey("InstitutionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CityHero.Data.Entities.CoverageZone", "Zone")
+                        .WithMany("InstitutionZones")
+                        .HasForeignKey("ZoneId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Institution");
+
+                    b.Navigation("Zone");
                 });
 
             modelBuilder.Entity("CityHero.Data.Entities.Report", b =>
@@ -371,6 +692,17 @@ namespace CityHero.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("CityHero.Data.Entities.ReportEmailDispatch", b =>
+                {
+                    b.HasOne("CityHero.Data.Entities.Report", "Report")
+                        .WithMany()
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Report");
+                });
+
             modelBuilder.Entity("CityHero.Data.Entities.Sanction", b =>
                 {
                     b.HasOne("CityHero.Data.Entities.User", "User")
@@ -395,11 +727,24 @@ namespace CityHero.Migrations
 
             modelBuilder.Entity("CityHero.Data.Entities.Category", b =>
                 {
+                    b.Navigation("InstitutionCategories");
+
                     b.Navigation("Reports");
+                });
+
+            modelBuilder.Entity("CityHero.Data.Entities.CoverageZone", b =>
+                {
+                    b.Navigation("ExternalContacts");
+
+                    b.Navigation("InstitutionZones");
                 });
 
             modelBuilder.Entity("CityHero.Data.Entities.Institution", b =>
                 {
+                    b.Navigation("InstitutionCategories");
+
+                    b.Navigation("InstitutionZones");
+
                     b.Navigation("Members");
                 });
 
