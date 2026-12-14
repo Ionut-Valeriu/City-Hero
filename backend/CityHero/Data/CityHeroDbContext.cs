@@ -14,6 +14,11 @@ public class CityHeroDbContext(DbContextOptions<CityHeroDbContext> options) : Db
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Report> Reports => Set<Report>();
     public DbSet<ReportAction> Actions => Set<ReportAction>();
+    public DbSet<CoverageZone> CoverageZones => Set<CoverageZone>();
+    public DbSet<InstitutionZone> InstitutionZones => Set<InstitutionZone>();
+    public DbSet<InstitutionCategory> InstitutionCategories => Set<InstitutionCategory>();
+    public DbSet<ExternalAuthorityContact> ExternalAuthorityContacts => Set<ExternalAuthorityContact>();
+    public DbSet<ReportEmailDispatch> ReportEmailDispatches => Set<ReportEmailDispatch>();
 
     public DbSet<ReportDetailView> ReportDetails => Set<ReportDetailView>();
     public DbSet<ReportHistoryView> ReportHistory => Set<ReportHistoryView>();
@@ -285,6 +290,81 @@ public class CityHeroDbContext(DbContextOptions<CityHeroDbContext> options) : Db
         {
             entity.HasNoKey();
             entity.ToView("vCityHealth");
+        });
+
+        modelBuilder.Entity<CoverageZone>(entity =>
+        {
+            entity.ToTable("CoverageZones");
+            entity.HasKey(z => z.Id);
+            entity.Property(z => z.Code).HasColumnType("varchar(30)").IsRequired();
+            entity.Property(z => z.Name).HasColumnType("nvarchar(100)").IsRequired();
+            entity.Property(z => z.City).HasColumnType("nvarchar(60)").IsRequired();
+            entity.Property(z => z.IsCityWide).HasColumnType("bit").IsRequired();
+            entity.Property(z => z.PolygonJson).HasColumnType("nvarchar(max)").IsRequired();
+            entity.HasIndex(z => z.Code).IsUnique().HasDatabaseName("UQ_CoverageZones_Code");
+        });
+
+        modelBuilder.Entity<InstitutionZone>(entity =>
+        {
+            entity.ToTable("InstitutionZones");
+            entity.HasKey(iz => new { iz.InstitutionId, iz.ZoneId });
+            entity.HasOne(iz => iz.Institution)
+                .WithMany(i => i.InstitutionZones)
+                .HasForeignKey(iz => iz.InstitutionId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(iz => iz.Zone)
+                .WithMany(z => z.InstitutionZones)
+                .HasForeignKey(iz => iz.ZoneId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<InstitutionCategory>(entity =>
+        {
+            entity.ToTable("InstitutionCategories");
+            entity.HasKey(ic => new { ic.InstitutionId, ic.CategoryId });
+            entity.HasOne(ic => ic.Institution)
+                .WithMany(i => i.InstitutionCategories)
+                .HasForeignKey(ic => ic.InstitutionId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(ic => ic.Category)
+                .WithMany(c => c.InstitutionCategories)
+                .HasForeignKey(ic => ic.CategoryId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ExternalAuthorityContact>(entity =>
+        {
+            entity.ToTable("ExternalAuthorityContacts");
+            entity.HasKey(c => c.Id);
+            entity.Property(c => c.InstitutionName).HasColumnType("nvarchar(150)").IsRequired();
+            entity.Property(c => c.Email).HasColumnType("nvarchar(150)").IsRequired();
+            entity.HasOne(c => c.Zone)
+                .WithMany(z => z.ExternalContacts)
+                .HasForeignKey(c => c.ZoneId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(c => c.Category)
+                .WithMany()
+                .HasForeignKey(c => c.CategoryId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<ReportEmailDispatch>(entity =>
+        {
+            entity.ToTable("ReportEmailDispatches");
+            entity.HasKey(d => d.Id);
+            entity.Property(d => d.ZoneName).HasColumnType("nvarchar(100)").IsRequired();
+            entity.Property(d => d.RecipientInstitution).HasColumnType("nvarchar(150)").IsRequired();
+            entity.Property(d => d.RecipientEmail).HasColumnType("nvarchar(150)").IsRequired();
+            entity.Property(d => d.Status).HasColumnType("varchar(20)").IsRequired();
+            entity.Property(d => d.SentAt).HasColumnType("datetime2").HasDefaultValueSql("GETUTCDATE()");
+            entity.Property(d => d.ErrorMessage).HasColumnType("nvarchar(300)");
+            entity.HasIndex(d => new { d.ReportId, d.RecipientEmail })
+                .IsUnique()
+                .HasDatabaseName("UQ_ReportEmailDispatches_Report_Email");
+            entity.HasOne(d => d.Report)
+                .WithMany()
+                .HasForeignKey(d => d.ReportId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
