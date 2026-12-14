@@ -39,6 +39,8 @@ class _FakeAuthService extends AuthService {
     required String password,
     String? institutionName,
     String? fiscalCode,
+    List<int>? requestedZoneIds,
+    List<int>? requestedCategoryIds,
   }) {
     return onRegister!(
       accountType: accountType,
@@ -70,7 +72,11 @@ class _FakeAdminMembersService extends AdminMembersService {
   }
 
   @override
-  Future<InstitutionMember> approveMember(int userId) async {
+  Future<InstitutionMember> approveMember(
+    int userId, {
+    List<int>? zoneIds,
+    List<int>? categoryIds,
+  }) async {
     approvedIds.add(userId);
     final idx = members.indexWhere((m) => m.userId == userId);
     final existing = members[idx];

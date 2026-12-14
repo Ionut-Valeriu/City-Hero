@@ -32,6 +32,7 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
 
   int _selectedTab = 0;
   List<CategoryItem> _categories = [];
+  List<CoverageZoneItem> _zones = [];
   List<ReportItem> _reports = [];
   CitizenProfile? _profile;
   CityHealthInfo? _cityHealth;
@@ -72,10 +73,21 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
   Future<void> _loadAll() async {
     await Future.wait([
       _loadCategories(),
+      _loadZones(),
       _loadReports(),
       _loadProfile(),
       _loadCityHealth(),
     ]);
+  }
+
+  Future<void> _loadZones() async {
+    try {
+      final zones = await context.read<ReportsService>().getZones();
+      if (!mounted) return;
+      setState(() => _zones = zones);
+    } catch (_) {
+      // Optional map overlay degrades gracefully.
+    }
   }
 
   Future<void> _loadCityHealth() async {
@@ -214,6 +226,7 @@ class _CitizenHomeShellState extends State<CitizenHomeShell> {
       0 => CitizenMapTab(
           reports: _reports,
           categories: _categories,
+          zones: _zones,
           cityHealth: _cityHealth,
           isLoadingCityHealth: _loadingCityHealth,
           isLoading: _loadingReports,
