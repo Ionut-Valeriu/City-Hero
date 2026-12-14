@@ -16,12 +16,15 @@ public static class Epic1DemoSeeder
 {
     public const string AdminEmail = "admin@cityhero.ro";
     public const string ApprovedAuthorityEmail = "autoritate@pmb.ro";
-    public const string PendingAuthorityAsbEmail = "dispecerat@asb.ro";
-    public const string PendingAuthorityAlpabEmail = "office@alpab.ro";
+    public const string PendingInvalidAuthorityEmail = "test.nevalid@firma-fictiva.ro";
     public const string DemoCitizen1Email = "citizen@cityhero.ro";
     public const string DemoCitizen2Email = "citizen2@cityhero.ro";
     public const string DemoCitizen3Email = "maria.stan@cityhero.ro";
-    public const string DemoCitizen4Email = "elena.vasilescu@cityhero.ro";
+    public const string DemoCitizen4Email = "dan.popescu@cityhero.ro";
+    public const string DemoCitizen5Email = "elena.vasilescu@cityhero.ro";
+
+    public const string Scenario2UnconfirmedReportDescription =
+        "Panou publicitar căzut pe trotuar pe Bulevardul Decebal nr. 14 — semnalare neconfirmată în teren.";
 
     private sealed record DemoReportFixture(
         string AuthorEmail,
@@ -35,18 +38,7 @@ public static class Epic1DemoSeeder
 
     private static readonly DemoReportFixture[] ReportFixtures =
     [
-        // 2 open demo reports (Heat Score 35 each, strictly < 50)
-        new(
-            DemoCitizen2Email,
-            "Semnalizare rutieră",
-            "Indicator de prioritate rotit și parțial acoperit de vegetație la intersecția Piața Victoriei.",
-            3,
-            44.452100m,
-            26.086200m,
-            [DemoCitizen1Email],
-            [
-                ("InReview", "Sesizarea a fost preluată de dispeceratul PMB pentru verificare tehnică în teren.")
-            ]),
+        // Open in-progress report by Citizen A (Heat Score 35, strictly < 50)
         new(
             DemoCitizen2Email,
             "Străzi / Alei / Trotuare / Poduri",
@@ -60,7 +52,18 @@ public static class Epic1DemoSeeder
                 ("InProgress", "Zona a fost delimitată și se înlocuiesc dalele deteriorate.")
             ]),
 
-        // 2 Resolved reports by citizen2 (total for citizen2: 4 created + 2 resolved = 80 XP before votes)
+        // Scenario 2 target report R2: open, 0 votes, Heat Score 30 (ready for 2 Denials + Authority Rejection)
+        new(
+            DemoCitizen5Email,
+            "Pericol temporar",
+            Scenario2UnconfirmedReportDescription,
+            3,
+            44.426200m,
+            26.131800m,
+            [],
+            []),
+
+        // 2 Resolved reports by Citizen A (citizen2: 3 created + 2 resolved = 70 XP before 9 votes -> 88 XP total)
         new(
             DemoCitizen2Email,
             "Salubritate",
@@ -88,7 +91,7 @@ public static class Epic1DemoSeeder
                 ("Resolved", "Băncile au fost recondiționate integral și verificate pentru siguranță.")
             ]),
 
-        // 5 Resolved reports by maria.stan (within 5/day limit)
+        // 3 Resolved reports by Citizen B (maria.stan, leaves 2 daily slots free for Scenario 1)
         new(
             DemoCitizen3Email,
             "Iluminat public",
@@ -128,36 +131,51 @@ public static class Epic1DemoSeeder
                 ("InProgress", "Echipa montează stâlpișori flexibili noi și reface marcajul rutier."),
                 ("Resolved", "Delimitarea pistei de biciclete a fost refăcută complet pe întregul sector.")
             ]),
+
+        // 3 Resolved reports by Citizen C (dan.popescu, leaves 2 daily slots free for Scenario 1)
         new(
-            DemoCitizen3Email,
+            DemoCitizen4Email,
             "Rețele de apă / Canalizare",
             "Grătar de scurgere pluvială înfundat pe Bulevardul Aviatorilor.",
             3,
             44.462400m,
             26.086800m,
-            [DemoCitizen4Email],
+            [DemoCitizen2Email],
             [
                 ("InReview", "Sesizarea a fost transmisă echipei de întreținere canalizare."),
                 ("InProgress", "Autovidanja curăță gura de scurgere și conducta aferentă."),
                 ("Resolved", "Scurgerea pluvială a fost decolmatată și testată cu jet de apă.")
             ]),
         new(
-            DemoCitizen3Email,
+            DemoCitizen4Email,
             "Semnalizare rutieră",
             "Marcaj de trecere pentru pietoni șters aproape complet pe Șoseaua Kiseleff.",
             3,
             44.465900m,
             26.077100m,
-            [DemoCitizen1Email],
+            [DemoCitizen1Email, DemoCitizen2Email],
             [
                 ("InReview", "Trecerea de pietoni a fost inclusă pe lista de marcaje prioritare."),
                 ("InProgress", "Echipa aplică vopsea termoplastică reflectorizantă pe carosabil."),
                 ("Resolved", "Marcajul pietonal a fost refăcut integral și este vizibil pe timp de noapte.")
             ]),
-
-        // 5 Resolved reports by elena.vasilescu (within 5/day limit)
         new(
             DemoCitizen4Email,
+            "Lucrări / Șantiere nesemnalizate",
+            "Săpătură de intervenție la rețeaua termică lăsată fără balize pe Bulevardul Dacia.",
+            4,
+            44.446100m,
+            26.106900m,
+            [DemoCitizen2Email, DemoCitizen3Email],
+            [
+                ("InReview", "A fost notificat executantul lucrării pentru punerea în siguranță imediată."),
+                ("InProgress", "S-au montat balize luminoase și s-a trecut la asfaltarea carosabilului."),
+                ("Resolved", "Lucrarea a fost finalizată, carosabilul adus la starea inițială și semnalizarea retrasă.")
+            ]),
+
+        // 4 Resolved reports by Citizen D (elena.vasilescu)
+        new(
+            DemoCitizen5Email,
             "Străzi / Alei / Trotuare / Poduri",
             "Borduri dislocate la intrarea în pasajul pietonal de la Piața Obor.",
             3,
@@ -170,33 +188,33 @@ public static class Epic1DemoSeeder
                 ("Resolved", "Bordurile au fost montate și rosturile au fost etanșate corespunzător.")
             ]),
         new(
-            DemoCitizen4Email,
+            DemoCitizen5Email,
             "Iluminat public",
             "Corp de iluminat cu senzor defect pe aleea secundară din Parcul Carol.",
             2,
             44.415800m,
             26.096400m,
-            [DemoCitizen1Email],
+            [DemoCitizen1Email, DemoCitizen2Email],
             [
                 ("InReview", "Verificare programată pentru circuitul de iluminat din parc."),
                 ("InProgress", "Se înlocuiește senzorul crepuscular și modulul de alimentare."),
                 ("Resolved", "Corpul de iluminat funcționează normal în regim automat.")
             ]),
         new(
-            DemoCitizen4Email,
+            DemoCitizen5Email,
             "Salubritate",
             "Coșuri stradale deteriorate în stația STB de pe Bulevardul Iuliu Maniu.",
             2,
             44.434200m,
             26.038500m,
-            [DemoCitizen3Email],
+            [DemoCitizen2Email, DemoCitizen3Email],
             [
                 ("InReview", "Solicitarea a fost aprobată pentru înlocuirea coșurilor stradale."),
                 ("InProgress", "Echipa montează recipiente metalice noi ancorate în beton."),
                 ("Resolved", "Coșurile stradale au fost înlocuite și zona a fost curățată.")
             ]),
         new(
-            DemoCitizen4Email,
+            DemoCitizen5Email,
             "Mobilier urban",
             "Gard metalic de protecție îndoit lângă locul de joacă din Parcul Titan.",
             3,
@@ -207,19 +225,6 @@ public static class Epic1DemoSeeder
                 ("InReview", "Inspectorii au verificat stabilitatea panourilor de gard."),
                 ("InProgress", "Panoul deteriorat este înlocuit și vopsit anticoroziv."),
                 ("Resolved", "Împrejmuirea locului de joacă a fost remediată complet.")
-            ]),
-        new(
-            DemoCitizen4Email,
-            "Lucrări / Șantiere nesemnalizate",
-            "Săpătură de intervenție la rețeaua termică lăsată fără balize pe Bulevardul Dacia.",
-            4,
-            44.446100m,
-            26.106900m,
-            [DemoCitizen3Email],
-            [
-                ("InReview", "A fost notificat executantul lucrării pentru punerea în siguranță imediată."),
-                ("InProgress", "S-au montat balize luminoase și s-a trecut la asfaltarea carosabilului."),
-                ("Resolved", "Lucrarea a fost finalizată, carosabilul adus la starea inițială și semnalizarea retrasă.")
             ])
     ];
 
@@ -337,7 +342,8 @@ public static class Epic1DemoSeeder
 
         await EnsureCitizenAsync(DemoCitizen2Email, "Andrei Ionescu");
         await EnsureCitizenAsync(DemoCitizen3Email, "Maria Stan");
-        await EnsureCitizenAsync(DemoCitizen4Email, "Elena Vasilescu");
+        await EnsureCitizenAsync(DemoCitizen4Email, "Dan Popescu");
+        await EnsureCitizenAsync(DemoCitizen5Email, "Elena Vasilescu");
 
         var approvedAuthority = await EnsureAuthorityAsync(
             ApprovedAuthorityEmail,
@@ -346,18 +352,32 @@ public static class Epic1DemoSeeder
             "4267117",
             approve: true);
 
-        await EnsureAuthorityAsync(
-            PendingAuthorityAsbEmail,
-            "Mihai Radu",
-            "Administrația Străzilor București",
-            "4433953",
-            approve: false);
+        // Assign PMB to Sectors 1-5 so Sector 6 stays open for demonstrating automatic email fallback.
+        if (approvedAuthority.InstitutionMember is not null)
+        {
+            var pmbId = approvedAuthority.InstitutionMember.InstitutionId;
+            var hasConfiguredZones = await db.InstitutionZones.AnyAsync(iz => iz.InstitutionId == pmbId, ct);
+            if (!hasConfiguredZones)
+            {
+                var sector1To5Ids = await db.CoverageZones
+                    .Where(z => z.Code == "BUC_S1" || z.Code == "BUC_S2" || z.Code == "BUC_S3" || z.Code == "BUC_S4" || z.Code == "BUC_S5")
+                    .Select(z => z.Id)
+                    .ToListAsync(ct);
+
+                foreach (var zoneId in sector1To5Ids)
+                {
+                    db.InstitutionZones.Add(new InstitutionZone { InstitutionId = pmbId, ZoneId = zoneId });
+                }
+
+                await db.SaveChangesAsync(ct);
+            }
+        }
 
         await EnsureAuthorityAsync(
-            PendingAuthorityAlpabEmail,
-            "Ioana Marinescu",
-            "Administrația Lacuri, Parcuri și Agrement București",
-            "14008314",
+            PendingInvalidAuthorityEmail,
+            "Ion Test",
+            "Asociația Fictivă Test",
+            "00000001",
             approve: false);
 
         var categoriesByName = await db.Categories
@@ -407,7 +427,6 @@ public static class Epic1DemoSeeder
                 continue;
             }
 
-            // Cast community confirmations while the report is still open.
             if (currentDetails.Status is "Registered" or "InReview" or "InProgress")
             {
                 foreach (var voterEmail in fixture.VoterEmails)
@@ -425,7 +444,6 @@ public static class Epic1DemoSeeder
                 }
             }
 
-            // Advance sequential status transitions only if not already reached.
             var statusOrder = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
             {
                 ["Registered"] = 0,
@@ -464,6 +482,37 @@ public static class Epic1DemoSeeder
                     await reportRepository.AddVoteActionAsync(citizen3.Id, rep.Id, "Confirm", ct);
                     actionsCreated++;
                 }
+            }
+        }
+
+        if (reportsCreated > 0)
+        {
+            // Backdate seeded demo reports by 5 days (still inside the 30-day City Health window)
+            // so demo citizens start with all 5 daily submission slots available.
+            var seededDescriptions = ReportFixtures.Select(f => f.Description).ToList();
+            var seededReportIds = await db.Reports
+                .AsNoTracking()
+                .Where(r => seededDescriptions.Contains(r.Description))
+                .Select(r => r.Id)
+                .ToListAsync(ct);
+
+            if (seededReportIds.Count > 0)
+            {
+                var backdated = DateTime.UtcNow.AddDays(-5);
+                await using var tx = await db.Database.BeginTransactionAsync(ct);
+                await db.Database.ExecuteSqlRawAsync("DISABLE TRIGGER trActions_NoChange ON Actions;", ct);
+                try
+                {
+                    await db.Actions
+                        .Where(a => seededReportIds.Contains(a.ReportId))
+                        .ExecuteUpdateAsync(s => s.SetProperty(a => a.CreatedAt, backdated), ct);
+                }
+                finally
+                {
+                    await db.Database.ExecuteSqlRawAsync("ENABLE TRIGGER trActions_NoChange ON Actions;", ct);
+                }
+
+                await tx.CommitAsync(ct);
             }
         }
 

@@ -20,10 +20,10 @@ COPY frontend/pubspec.yaml frontend/pubspec.lock ./
 RUN flutter pub get
 
 COPY frontend/ ./
-RUN flutter build web --release --base-href / --dart-define=API_BASE_URL=${API_BASE_URL}
+RUN flutter build web --release --pwa-strategy=none --base-href / --dart-define=API_BASE_URL=${API_BASE_URL}
 
 # Stage 2: Build and publish ASP.NET Core 10 API
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS dotnet-build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.404 AS dotnet-build
 WORKDIR /src
 
 COPY global.json ./

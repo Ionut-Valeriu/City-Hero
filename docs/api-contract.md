@@ -436,3 +436,18 @@ Allows any authenticated user (`Citizen`, `Authority`, or `Admin`) to update the
 - **`PUT /api/account/profile`**: `{ "fullName": "Ion Popescu" }` → `200 OK` with updated `UserSummaryDto`.
 - **`PUT /api/account/password`**: `{ "currentPassword": "...", "newPassword": "..." }` → `200 OK` (`400 INVALID_CURRENT_PASSWORD` if current password does not match; `400 VALIDATION_ERROR` if `< 8` chars or unchanged).
 
+---
+
+### 19. Authority Coverage Zones & Email Fallback (`GET /api/zones`, `GET /api/zones/resolve`, `PUT /api/admin/members/{userId}/coverage`, `GET /api/authority/reports/coverage`)
+
+- **`GET /api/zones`** (`AllowAnonymous`): Returns all administrative coverage zones (`BUC_ALL`, `Sector 1`–`Sector 6`) with `[lat, lon]` polygon coordinates.
+- **`GET /api/categories`** (`AllowAnonymous`): Returns all issue categories (also used in the Authority registration form).
+- **`POST /api/auth/register`**: Accepts optional `requestedZoneIds` and `requestedCategoryIds` when registering an `Authority` account; proposals are visible to Admin in `E12` and only take effect on routing once approved.
+- **`GET /api/zones/resolve?lat={lat}&lon={lon}&categoryId={id}`** (`ActiveAccount`): Resolves the sector for `(lat, lon)`, the responsible approved authority (if any), or the external contact email used for automatic fallback dispatch.
+- **`PUT /api/admin/members/{userId}`** (`Admin`): Supports optional `zoneIds` and `categoryIds` when approving an institutional account.
+- **`PUT /api/admin/members/{userId}/coverage`** (`Admin`): Updates an institution's assigned `zoneIds` and `categoryIds` (both pending and approved; empty list = covers all zones/categories).
+- **`GET /api/authority/reports?scope=assigned|all`** (`Authority`): Filters by the logged-in institution's assigned zones & categories by default (`scope=assigned`), or returns the entire city (`scope=all`).
+- **`GET /api/authority/reports/coverage`** (`Authority`): Returns the logged-in institution's assigned zones and categories.
+- **Automatic Email Fallback**: When a new report is created and no approved institution covers its `(zone, category)`, the backend sends an anonymized notification email via SMTP (`SMTP_HOST`/`SMTP_PORT`, or logs it if SMTP is unconfigured) and records the dispatch in `ReportEmailDispatches`, returned on `GET /api/reports/{id}` as `emailDispatch`.
+
+

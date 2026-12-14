@@ -39,6 +39,9 @@ services:
       ADMIN_SEED_PASSWORD: ${ADMIN_SEED_PASSWORD:-}
       SEED_EPIC1_DEMO: ${SEED_EPIC1_DEMO:-false}
       DEMO_SEED_PASSWORD: ${DEMO_SEED_PASSWORD:-}
+      SMTP_HOST: ${SMTP_HOST:-cityhero-mail}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_FROM: ${SMTP_FROM:-noreply@cityhero.ro}
       PHOTOS_PATH: /app/photos
       PhotoStorage__RootPath: /app/photos
     healthcheck:
@@ -49,6 +52,15 @@ services:
       start_period: 25s
     volumes:
       - photos:/app/photos
+    networks:
+      - cityhero-net
+
+  cityhero-mail:
+    image: axllent/mailpit:latest
+    container_name: cityhero-mail
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
     networks:
       - cityhero-net
 
