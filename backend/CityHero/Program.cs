@@ -41,8 +41,28 @@ builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<IReportRepository, ReportRepository>();
 builder.Services.AddScoped<IProfileRepository, ProfileRepository>();
 builder.Services.AddScoped<ICityHealthRepository, CityHealthRepository>();
+builder.Services.Configure<SmtpOptions>(opts =>
+{
+    var smtpSection = builder.Configuration.GetSection(SmtpOptions.SectionName);
+    smtpSection.Bind(opts);
+    if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SMTP_HOST")))
+        opts.Host = Environment.GetEnvironmentVariable("SMTP_HOST");
+    if (int.TryParse(Environment.GetEnvironmentVariable("SMTP_PORT"), out var smtpPort))
+        opts.Port = smtpPort;
+    if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SMTP_FROM")))
+        opts.FromAddress = Environment.GetEnvironmentVariable("SMTP_FROM")!;
+    if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SMTP_USER")))
+        opts.Username = Environment.GetEnvironmentVariable("SMTP_USER");
+    if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SMTP_PASSWORD")))
+        opts.Password = Environment.GetEnvironmentVariable("SMTP_PASSWORD");
+    if (bool.TryParse(Environment.GetEnvironmentVariable("SMTP_USE_SSL"), out var useSsl))
+        opts.UseSsl = useSsl;
+});
+
 builder.Services.AddSingleton<IPasswordService, PasswordService>();
 builder.Services.AddSingleton<IJwtTokenService, JwtTokenService>();
+builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+builder.Services.AddScoped<IAuthorityRoutingService, AuthorityRoutingService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IAdminMemberService, AdminMemberService>();
@@ -212,7 +232,21 @@ var hasWebBundle = File.Exists(spaIndexPath);
 if (hasWebBundle)
 {
     app.UseDefaultFiles();
-    app.UseStaticFiles();
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        OnPrepareResponse = ctx =>
+        {
+            var name = ctx.File.Name;
+            if (name.Equals("index.html", StringComparison.OrdinalIgnoreCase) ||
+                name.Equals("flutter_bootstrap.js", StringComparison.OrdinalIgnoreCase) ||
+                name.Equals("flutter_service_worker.js", StringComparison.OrdinalIgnoreCase) ||
+                name.Equals("main.dart.js", StringComparison.OrdinalIgnoreCase) ||
+                name.Equals("version.json", StringComparison.OrdinalIgnoreCase))
+            {
+                ctx.Context.Response.Headers.CacheControl = "no-cache, no-store, must-revalidate";
+            }
+        }
+    });
 }
 
 app.UseAuthentication();
@@ -250,6 +284,7 @@ if (hasWebBundle)
             return;
         }
 
+        context.Response.Headers.CacheControl = "no-cache, no-store, must-revalidate";
         context.Response.ContentType = "text/html; charset=utf-8";
         await context.Response.SendFileAsync(spaIndexPath);
     });

@@ -6,4 +6,6 @@ public record RegisterRequest(
     string Email,
     string Password,
     string? InstitutionName = null,
-    string? FiscalCode = null);
+    string? FiscalCode = null,
+    List<int>? RequestedZoneIds = null,
+    List<int>? RequestedCategoryIds = null);

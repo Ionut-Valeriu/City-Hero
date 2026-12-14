@@ -9,7 +9,8 @@ namespace CityHero.Services;
 public partial class AuthService(
     IUserRepository userRepository,
     IPasswordService passwordService,
-    IJwtTokenService jwtTokenService) : IAuthService
+    IJwtTokenService jwtTokenService,
+    IAuthorityRoutingService? routingService = null) : IAuthService
 {
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken ct = default)
     {
@@ -64,6 +65,17 @@ public partial class AuthService(
             request.InstitutionName!.Trim(),
             request.FiscalCode!.Trim(),
             ct);
+
+        if (routingService is not null &&
+            authority.InstitutionMember?.InstitutionId is int institutionId &&
+            (request.RequestedZoneIds is { Count: > 0 } || request.RequestedCategoryIds is { Count: > 0 }))
+        {
+            await routingService.SetInitialRequestedCoverageAsync(
+                institutionId,
+                request.RequestedZoneIds,
+                request.RequestedCategoryIds,
+                ct);
+        }
 
         return new AuthResponse(
             PendingApproval: true,

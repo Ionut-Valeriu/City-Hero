@@ -1,3 +1,5 @@
+using CityHero.DTOs.Zones;
+
 namespace CityHero.DTOs.Reports;
 
 public record ReportDetailsDto(
@@ -18,4 +20,7 @@ public record ReportDetailsDto(
     List<ReportHistoryItemDto> History,
     string? LatestAuthorityNote = null,
     string? CurrentUserVote = null,
-    bool IsOwnReport = false);
+    bool IsOwnReport = false,
+    string? ZoneName = null,
+    string? AssignedInstitutionName = null,
+    ReportEmailDispatchDto? EmailDispatch = null);

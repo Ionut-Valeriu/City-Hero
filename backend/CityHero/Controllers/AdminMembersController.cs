@@ -28,12 +28,25 @@ public class AdminMembersController(IAdminMemberService adminMemberService) : Co
         [FromBody] ReviewMemberRequest request,
         CancellationToken ct)
     {
-        var updated = await adminMemberService.ReviewMemberAsync(userId, request.Approved, ct);
+        var updated = await adminMemberService.ReviewMemberAsync(
+            userId, request.Approved, request.ZoneIds, request.CategoryIds, ct);
         if (updated is null)
         {
             return NoContent();
         }
 
+        return Ok(updated);
+    }
+
+    [HttpPut("{userId:int}/coverage")]
+    [ProducesResponseType(typeof(InstitutionMemberDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<InstitutionMemberDto>> UpdateCoverage(
+        int userId,
+        [FromBody] UpdateInstitutionCoverageRequest request,
+        CancellationToken ct)
+    {
+        var updated = await adminMemberService.UpdateCoverageAsync(
+            userId, request.ZoneIds ?? [], request.CategoryIds ?? [], ct);
         return Ok(updated);
     }
 }
