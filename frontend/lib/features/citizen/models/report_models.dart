@@ -1,3 +1,149 @@
+class CoverageZoneItem {
+  final int id;
+  final String code;
+  final String name;
+  final String city;
+  final bool isCityWide;
+  final List<List<double>> polygon;
+
+  const CoverageZoneItem({
+    required this.id,
+    required this.code,
+    required this.name,
+    required this.city,
+    required this.isCityWide,
+    required this.polygon,
+  });
+
+  factory CoverageZoneItem.fromJson(Map<String, dynamic> json) {
+    final rawPoly = json['polygon'] as List<dynamic>? ?? const [];
+    return CoverageZoneItem(
+      id: (json['id'] as num).toInt(),
+      code: json['code'] as String,
+      name: json['name'] as String,
+      city: json['city'] as String? ?? 'București',
+      isCityWide: json['isCityWide'] as bool? ?? false,
+      polygon: rawPoly
+          .map(
+            (pt) => (pt as List<dynamic>)
+                .map((v) => (v as num).toDouble())
+                .toList(),
+          )
+          .where((pt) => pt.length >= 2)
+          .toList(),
+    );
+  }
+}
+
+class ReportRoutingPreview {
+  final int? zoneId;
+  final String? zoneCode;
+  final String? zoneName;
+  final bool hasRegisteredAuthority;
+  final String? assignedInstitutionName;
+  final String? fallbackInstitutionName;
+  final String? fallbackEmail;
+
+  const ReportRoutingPreview({
+    this.zoneId,
+    this.zoneCode,
+    this.zoneName,
+    required this.hasRegisteredAuthority,
+    this.assignedInstitutionName,
+    this.fallbackInstitutionName,
+    this.fallbackEmail,
+  });
+
+  factory ReportRoutingPreview.fromJson(Map<String, dynamic> json) {
+    return ReportRoutingPreview(
+      zoneId: (json['zoneId'] as num?)?.toInt(),
+      zoneCode: json['zoneCode'] as String?,
+      zoneName: json['zoneName'] as String?,
+      hasRegisteredAuthority: json['hasRegisteredAuthority'] as bool? ?? false,
+      assignedInstitutionName: json['assignedInstitutionName'] as String?,
+      fallbackInstitutionName: json['fallbackInstitutionName'] as String?,
+      fallbackEmail: json['fallbackEmail'] as String?,
+    );
+  }
+}
+
+class AuthorityCoverageInfo {
+  final int institutionId;
+  final String institutionName;
+  final List<int> zoneIds;
+  final List<String> zoneNames;
+  final List<int> categoryIds;
+  final List<String> categoryNames;
+  final bool coversAllZones;
+  final bool coversAllCategories;
+
+  const AuthorityCoverageInfo({
+    required this.institutionId,
+    required this.institutionName,
+    required this.zoneIds,
+    required this.zoneNames,
+    required this.categoryIds,
+    required this.categoryNames,
+    required this.coversAllZones,
+    required this.coversAllCategories,
+  });
+
+  bool get isRestricted => !coversAllZones || !coversAllCategories;
+
+  String get summaryLabel {
+    final z = coversAllZones ? 'Tot orașul' : zoneNames.join(', ');
+    final c = coversAllCategories ? 'Toate categoriile' : categoryNames.join(', ');
+    return '$z • $c';
+  }
+
+  factory AuthorityCoverageInfo.fromJson(Map<String, dynamic> json) {
+    return AuthorityCoverageInfo(
+      institutionId: (json['institutionId'] as num).toInt(),
+      institutionName: json['institutionName'] as String,
+      zoneIds: (json['zoneIds'] as List<dynamic>? ?? const [])
+          .map((e) => (e as num).toInt())
+          .toList(),
+      zoneNames: (json['zoneNames'] as List<dynamic>? ?? const [])
+          .map((e) => e as String)
+          .toList(),
+      categoryIds: (json['categoryIds'] as List<dynamic>? ?? const [])
+          .map((e) => (e as num).toInt())
+          .toList(),
+      categoryNames: (json['categoryNames'] as List<dynamic>? ?? const [])
+          .map((e) => e as String)
+          .toList(),
+      coversAllZones: json['coversAllZones'] as bool? ?? true,
+      coversAllCategories: json['coversAllCategories'] as bool? ?? true,
+    );
+  }
+}
+
+class ReportEmailDispatchInfo {
+  final String zoneName;
+  final String recipientInstitution;
+  final String recipientEmail;
+  final String status;
+  final DateTime sentAt;
+
+  const ReportEmailDispatchInfo({
+    required this.zoneName,
+    required this.recipientInstitution,
+    required this.recipientEmail,
+    required this.status,
+    required this.sentAt,
+  });
+
+  factory ReportEmailDispatchInfo.fromJson(Map<String, dynamic> json) {
+    return ReportEmailDispatchInfo(
+      zoneName: json['zoneName'] as String,
+      recipientInstitution: json['recipientInstitution'] as String,
+      recipientEmail: json['recipientEmail'] as String,
+      status: json['status'] as String,
+      sentAt: DateTime.parse(json['sentAt'] as String),
+    );
+  }
+}
+
 class CategoryItem {
   final int id;
   final String name;
@@ -27,6 +173,9 @@ class ReportItem {
   final int confirmations;
   final int denials;
   final int heatScore;
+  final String? zoneName;
+  final String? assignedInstitutionName;
+  final bool dispatchedByEmail;
 
   const ReportItem({
     required this.id,
@@ -43,6 +192,9 @@ class ReportItem {
     required this.confirmations,
     required this.denials,
     required this.heatScore,
+    this.zoneName,
+    this.assignedInstitutionName,
+    this.dispatchedByEmail = false,
   });
 
   factory ReportItem.fromJson(Map<String, dynamic> json) {
@@ -61,6 +213,9 @@ class ReportItem {
       confirmations: (json['confirmations'] as num? ?? 0).toInt(),
       denials: (json['denials'] as num? ?? 0).toInt(),
       heatScore: (json['heatScore'] as num? ?? 0).toInt(),
+      zoneName: json['zoneName'] as String?,
+      assignedInstitutionName: json['assignedInstitutionName'] as String?,
+      dispatchedByEmail: json['dispatchedByEmail'] as bool? ?? false,
     );
   }
 
@@ -142,6 +297,7 @@ class ReportDetails extends ReportItem {
   final String? latestAuthorityNote;
   final String? currentUserVote;
   final bool isOwnReport;
+  final ReportEmailDispatchInfo? emailDispatch;
 
   const ReportDetails({
     required super.id,
@@ -158,10 +314,14 @@ class ReportDetails extends ReportItem {
     required super.confirmations,
     required super.denials,
     required super.heatScore,
+    super.zoneName,
+    super.assignedInstitutionName,
+    super.dispatchedByEmail,
     required this.history,
     this.latestAuthorityNote,
     this.currentUserVote,
     required this.isOwnReport,
+    this.emailDispatch,
   });
 
   bool get isOpen => isOpenReportStatus(status);
@@ -169,6 +329,7 @@ class ReportDetails extends ReportItem {
 
   factory ReportDetails.fromJson(Map<String, dynamic> json) {
     final rawHistory = json['history'] as List<dynamic>? ?? const [];
+    final rawDispatch = json['emailDispatch'] as Map<String, dynamic>?;
     return ReportDetails(
       id: (json['id'] as num).toInt(),
       categoryId: (json['categoryId'] as num).toInt(),
@@ -184,12 +345,18 @@ class ReportDetails extends ReportItem {
       confirmations: (json['confirmations'] as num? ?? 0).toInt(),
       denials: (json['denials'] as num? ?? 0).toInt(),
       heatScore: (json['heatScore'] as num? ?? 0).toInt(),
+      zoneName: json['zoneName'] as String?,
+      assignedInstitutionName: json['assignedInstitutionName'] as String?,
+      dispatchedByEmail: rawDispatch != null || (json['dispatchedByEmail'] as bool? ?? false),
       history: rawHistory
           .map((e) => ReportHistoryItem.fromJson(e as Map<String, dynamic>))
           .toList(),
       latestAuthorityNote: json['latestAuthorityNote'] as String?,
       currentUserVote: json['currentUserVote'] as String?,
       isOwnReport: json['isOwnReport'] as bool? ?? false,
+      emailDispatch: rawDispatch != null
+          ? ReportEmailDispatchInfo.fromJson(rawDispatch)
+          : null,
     );
   }
 }

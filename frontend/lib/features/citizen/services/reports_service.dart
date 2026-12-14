@@ -18,6 +18,35 @@ class ReportsService {
         .toList();
   }
 
+  Future<List<CoverageZoneItem>> getZones() async {
+    final data = await _apiClient.get('/api/zones');
+    final list = data as List<dynamic>;
+    return list
+        .map((item) => CoverageZoneItem.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<ReportRoutingPreview> resolveRouting({
+    required double latitude,
+    required double longitude,
+    int? categoryId,
+  }) async {
+    final params = <String, dynamic>{
+      'lat': double.parse(latitude.toStringAsFixed(6)),
+      'lon': double.parse(longitude.toStringAsFixed(6)),
+    };
+    if (categoryId != null) {
+      params['categoryId'] = categoryId;
+    }
+    final data = await _apiClient.get('/api/zones/resolve', queryParameters: params);
+    return ReportRoutingPreview.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<AuthorityCoverageInfo> getAuthorityCoverage() async {
+    final data = await _apiClient.get('/api/authority/reports/coverage');
+    return AuthorityCoverageInfo.fromJson(data as Map<String, dynamic>);
+  }
+
   Future<List<ReportItem>> getReports({
     String? search,
     int? categoryId,
@@ -138,12 +167,14 @@ class ReportsService {
     String sort = 'heat_desc',
     int page = 1,
     int pageSize = 20,
+    String scope = 'assigned',
   }) async {
     final params = <String, dynamic>{
       'hideResolved': hideResolved,
       'sort': sort,
       'page': page,
       'pageSize': pageSize,
+      'scope': scope,
     };
     if (search != null && search.trim().isNotEmpty) {
       params['search'] = search.trim();
