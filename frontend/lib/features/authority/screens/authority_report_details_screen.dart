@@ -297,7 +297,7 @@ class _AuthorityReportDetailsScreenState
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Raportată la ${formatReportDate(details.createdAt)} • Gravitate ${severityLabelRo(details.severity)} • +${details.confirmations} / -${details.denials} voturi',
+                        '${details.zoneName != null ? '${details.zoneName} • ' : ''}Raportată la ${formatReportDate(details.createdAt)} • Gravitate ${severityLabelRo(details.severity)} • +${details.confirmations} / -${details.denials} voturi',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),

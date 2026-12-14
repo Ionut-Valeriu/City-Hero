@@ -34,11 +34,13 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
   List<CategoryItem> _categories = [];
   List<ReportItem> _reports = [];
   CityHealthInfo? _cityHealth;
+  AuthorityCoverageInfo? _coverage;
 
   int? _selectedCategoryId;
   String? _selectedStatus;
   bool _hideResolved = true;
   String _sortOrder = 'heat_desc';
+  String _scope = 'assigned';
   int _page = 1;
   static const int _pageSize = 20;
   int _totalCount = 0;
@@ -81,9 +83,20 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
   Future<void> _loadAll() async {
     await Future.wait([
       _loadCategories(),
+      _loadCoverage(),
       _loadCityHealth(),
       _loadReports(),
     ]);
+  }
+
+  Future<void> _loadCoverage() async {
+    try {
+      final cov = await context.read<ReportsService>().getAuthorityCoverage();
+      if (!mounted) return;
+      setState(() => _coverage = cov);
+    } catch (_) {
+      // Optional coverage banner degrades gracefully.
+    }
   }
 
   Future<void> _loadCategories() async {
@@ -127,6 +140,7 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
             sort: _sortOrder,
             page: pageToLoad,
             pageSize: _pageSize,
+            scope: _scope,
           );
       if (!mounted || reqId != _reportsRequestSeq) return;
       final visibleItems = _hideResolved
@@ -248,6 +262,55 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
               ],
             ),
           ),
+          if (_coverage != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Icon(
+                    Icons.map_outlined,
+                    size: 16,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  Text(
+                    'Arie: ${_coverage!.summaryLabel}',
+                    key: const Key('authority_coverage_label'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (_coverage!.isRestricted) ...[
+                    ChoiceChip(
+                      key: const Key('authority_scope_assigned_chip'),
+                      label: const Text('Aria mea'),
+                      visualDensity: VisualDensity.compact,
+                      selected: _scope == 'assigned',
+                      onSelected: (_) {
+                        if (_scope != 'assigned') {
+                          setState(() => _scope = 'assigned');
+                          _loadReports(targetPage: 1);
+                        }
+                      },
+                    ),
+                    ChoiceChip(
+                      key: const Key('authority_scope_all_chip'),
+                      label: const Text('Tot orașul'),
+                      visualDensity: VisualDensity.compact,
+                      selected: _scope == 'all',
+                      onSelected: (_) {
+                        if (_scope != 'all') {
+                          setState(() => _scope = 'all');
+                          _loadReports(targetPage: 1);
+                        }
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
           CityHealthBar(
             cityHealth: _cityHealth,
             isLoading: _loadingCityHealth,
@@ -589,7 +652,27 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
                         compact: true,
                       ),
                     ),
-                    DataCell(Text(report.categoryName)),
+                    DataCell(
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(report.categoryName),
+                          if (report.zoneName != null)
+                            Text(
+                              report.zoneName!,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelSmall
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                            ),
+                        ],
+                      ),
+                    ),
                     DataCell(
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 260),
@@ -674,7 +757,7 @@ class _AuthorityHomeShellState extends State<AuthorityHomeShell> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Gravitate ${report.severity}/5 • +${report.confirmations} / -${report.denials} • ${formatReportDate(report.createdAt)}',
+                      '${report.zoneName != null ? '${report.zoneName} • ' : ''}Gravitate ${report.severity}/5 • +${report.confirmations} / -${report.denials} • ${formatReportDate(report.createdAt)}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),

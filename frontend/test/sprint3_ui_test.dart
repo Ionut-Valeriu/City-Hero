@@ -115,6 +115,7 @@ class _FakeSprint3ReportsService extends ReportsService {
     String sort = 'heat_desc',
     int page = 1,
     int pageSize = 20,
+    String scope = 'assigned',
   }) async {
     lastAuthorityPage = page;
     final filtered = reports.where((r) {

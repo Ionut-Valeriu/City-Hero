@@ -6,6 +6,8 @@ import '../../../core/auth/auth_provider.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/widgets/city_hero_logo.dart';
+import '../../citizen/models/report_models.dart';
+import '../../citizen/services/reports_service.dart';
 
 /// Screen E2 — Înregistrare (Citizen auto-login to E3; Authority returns to E1 pending approval).
 class RegisterScreen extends StatefulWidget {
@@ -26,6 +28,41 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String _accountType = 'Citizen';
   bool _obscurePassword = true;
   String? _errorMessage;
+
+  List<CoverageZoneItem> _zones = const [];
+  List<CategoryItem> _categories = const [];
+  final Set<int> _selectedZoneIds = {};
+  final Set<int> _selectedCategoryIds = {};
+  bool _loadingCoverageOptions = false;
+  bool _loadedCoverageOptions = false;
+
+  Future<void> _ensureCoverageOptionsLoaded() async {
+    if (_loadedCoverageOptions || _loadingCoverageOptions) return;
+    ReportsService? reportsService;
+    try {
+      reportsService = Provider.of<ReportsService>(context, listen: false);
+    } catch (_) {
+      return;
+    }
+
+    setState(() => _loadingCoverageOptions = true);
+    try {
+      final results = await Future.wait<dynamic>([
+        reportsService.getZones(),
+        reportsService.getCategories(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _zones = results[0] as List<CoverageZoneItem>;
+        _categories = results[1] as List<CategoryItem>;
+        _loadedCoverageOptions = true;
+      });
+    } catch (_) {
+      // Optional in offline/test contexts; Admin can still configure coverage on approval.
+    } finally {
+      if (mounted) setState(() => _loadingCoverageOptions = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -53,6 +90,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
             : null,
         fiscalCode:
             _accountType == 'Authority' ? _fiscalCodeController.text : null,
+        requestedZoneIds: _accountType == 'Authority' && _selectedZoneIds.isNotEmpty
+            ? _selectedZoneIds.toList()
+            : null,
+        requestedCategoryIds:
+            _accountType == 'Authority' && _selectedCategoryIds.isNotEmpty
+                ? _selectedCategoryIds.toList()
+                : null,
       );
 
       if (!mounted) return;
@@ -87,7 +131,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
+                constraints: BoxConstraints(maxWidth: isAuthority ? 540 : 460),
                 child: Card(
                   child: Padding(
                     padding: const EdgeInsets.all(28),
@@ -126,10 +170,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         selected: {_accountType},
                         onSelectionChanged: isLoading
                             ? null
-                            : (selection) => setState(() {
-                                  _accountType = selection.first;
+                            : (selection) {
+                                final nextType = selection.first;
+                                setState(() {
+                                  _accountType = nextType;
                                   _errorMessage = null;
-                                }),
+                                });
+                                if (nextType == 'Authority') {
+                                  _ensureCoverageOptionsLoaded();
+                                }
+                              },
                       ),
                       const SizedBox(height: 20),
                       if (_errorMessage != null) ...[
@@ -255,6 +305,129 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             return null;
                           },
                         ),
+                        if (_loadingCoverageOptions) ...[
+                          const SizedBox(height: 14),
+                          const LinearProgressIndicator(),
+                        ] else if (_zones.isNotEmpty || _categories.isNotEmpty) ...[
+                          const SizedBox(height: 16),
+                          Container(
+                            key: const Key('register_coverage_section'),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.4),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: theme.colorScheme.outlineVariant
+                                    .withValues(alpha: 0.5),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Arie geografică și categorii propuse',
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Opțional — selecția va fi verificată și confirmată de Administrator la aprobare.',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                if (_zones.isNotEmpty) ...[
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    'Zone acoperite (implicit: Tot orașul)',
+                                    style: theme.textTheme.labelMedium?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: _zones.map((z) {
+                                      final selected =
+                                          _selectedZoneIds.contains(z.id);
+                                      return FilterChip(
+                                        key: Key('register_zone_chip_${z.code}'),
+                                        visualDensity: VisualDensity.compact,
+                                        label: Text(z.name),
+                                        selected: selected,
+                                        onSelected: isLoading
+                                            ? null
+                                            : (checked) {
+                                                setState(() {
+                                                  if (checked) {
+                                                    if (z.isCityWide) {
+                                                      _selectedZoneIds
+                                                        ..clear()
+                                                        ..add(z.id);
+                                                    } else {
+                                                      _selectedZoneIds
+                                                          .removeWhere(
+                                                        (id) => _zones.any(
+                                                          (other) =>
+                                                              other.id == id &&
+                                                              other.isCityWide,
+                                                        ),
+                                                      );
+                                                      _selectedZoneIds.add(z.id);
+                                                    }
+                                                  } else {
+                                                    _selectedZoneIds.remove(z.id);
+                                                  }
+                                                });
+                                              },
+                                      );
+                                    }).toList(),
+                                  ),
+                                ],
+                                if (_categories.isNotEmpty) ...[
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    'Categorii de competență (implicit: Toate)',
+                                    style: theme.textTheme.labelMedium?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: _categories.map((c) {
+                                      final selected =
+                                          _selectedCategoryIds.contains(c.id);
+                                      return FilterChip(
+                                        key: Key('register_cat_chip_${c.id}'),
+                                        visualDensity: VisualDensity.compact,
+                                        label: Text(c.name),
+                                        selected: selected,
+                                        onSelected: isLoading
+                                            ? null
+                                            : (checked) {
+                                                setState(() {
+                                                  if (checked) {
+                                                    _selectedCategoryIds
+                                                        .add(c.id);
+                                                  } else {
+                                                    _selectedCategoryIds
+                                                        .remove(c.id);
+                                                  }
+                                                });
+                                              },
+                                      );
+                                    }).toList(),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
                       const SizedBox(height: 24),
                       FilledButton(

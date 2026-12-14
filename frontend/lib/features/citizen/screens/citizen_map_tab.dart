@@ -15,6 +15,7 @@ class CitizenMapTab extends StatefulWidget {
 
   final List<ReportItem> reports;
   final List<CategoryItem> categories;
+  final List<CoverageZoneItem> zones;
   final CityHealthInfo? cityHealth;
   final bool isLoadingCityHealth;
   final bool isLoading;
@@ -38,6 +39,7 @@ class CitizenMapTab extends StatefulWidget {
     super.key,
     required this.reports,
     required this.categories,
+    this.zones = const [],
     this.cityHealth,
     this.isLoadingCityHealth = false,
     required this.isLoading,
@@ -65,6 +67,7 @@ class CitizenMapTab extends StatefulWidget {
 class _CitizenMapTabState extends State<CitizenMapTab> {
   final _mapController = MapController();
   bool _showLegend = false;
+  bool _showSectors = true;
 
   @override
   void dispose() {
@@ -248,6 +251,8 @@ class _CitizenMapTabState extends State<CitizenMapTab> {
                   children: [
                     if (!widget.disableNetworkTiles)
                       ...buildAdaptiveTileLayers(context),
+                    if (_showSectors && widget.zones.isNotEmpty)
+                      buildSectorPolygonLayer(context, widget.zones),
                     MarkerLayer(
                       markers: widget.reports.map((report) {
                         final shortDesc = report.description.length > 75
@@ -314,6 +319,23 @@ class _CitizenMapTabState extends State<CitizenMapTab> {
                       icon: const Icon(Icons.my_location_rounded, size: 20),
                     ),
                     const SizedBox(height: 6),
+                    if (widget.zones.isNotEmpty) ...[
+                      IconButton.filledTonal(
+                        key: const Key('map_sectors_toggle_button'),
+                        tooltip: _showSectors
+                            ? 'Ascunde sectoarele'
+                            : 'Afișează sectoarele Bucureștiului',
+                        onPressed: () =>
+                            setState(() => _showSectors = !_showSectors),
+                        icon: Icon(
+                          _showSectors
+                              ? Icons.layers_rounded
+                              : Icons.layers_outlined,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                    ],
                     IconButton.filledTonal(
                       key: const Key('map_legend_toggle_button'),
                       tooltip: _showLegend

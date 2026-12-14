@@ -256,6 +256,14 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
                                                     details,
                                                     reportsService,
                                                   ),
+                                                  if (details.emailDispatch !=
+                                                      null) ...[
+                                                    const SizedBox(height: 14),
+                                                    _buildEmailDispatchCard(
+                                                      context,
+                                                      details.emailDispatch!,
+                                                    ),
+                                                  ],
                                                   if (_hasAuthorityNote(
                                                     details,
                                                   )) ...[
@@ -300,6 +308,13 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
                                           details,
                                           reportsService,
                                         ),
+                                        if (details.emailDispatch != null) ...[
+                                          const SizedBox(height: 12),
+                                          _buildEmailDispatchCard(
+                                            context,
+                                            details.emailDispatch!,
+                                          ),
+                                        ],
                                         if (_hasAuthorityNote(details)) ...[
                                           const SizedBox(height: 12),
                                           _buildAuthorityNoteCard(
@@ -368,7 +383,7 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Raportată la ${formatReportDate(details.createdAt)}',
+                        '${details.zoneName != null ? '${details.zoneName} • ' : ''}Raportată la ${formatReportDate(details.createdAt)}${details.assignedInstitutionName != null ? ' • ${details.assignedInstitutionName}' : ''}',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -630,6 +645,52 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
                   label: const Text('Copiază'),
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmailDispatchCard(
+    BuildContext context,
+    ReportEmailDispatchInfo dispatch,
+  ) {
+    final theme = Theme.of(context);
+    final accent = Colors.amber.shade800;
+    return Card(
+      key: const Key('e7_email_dispatch_card'),
+      color: accent.withValues(
+        alpha: theme.brightness == Brightness.dark ? 0.14 : 0.08,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: accent.withValues(alpha: 0.35)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.forward_to_inbox_rounded, color: accent, size: 22),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Transmisă automat prin email (${dispatch.zoneName})',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Instituția responsabilă nu are încă un cont activ în platformă. Sesizarea anonimizată a fost trimisă către ${dispatch.recipientInstitution} (${dispatch.recipientEmail}) la ${formatReportDate(dispatch.sentAt)}.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
             ),
           ],
         ),

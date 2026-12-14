@@ -37,6 +37,9 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
   final _imagePicker = ImagePicker();
 
   List<CategoryItem> _categories = [];
+  List<CoverageZoneItem> _zones = [];
+  ReportRoutingPreview? _routingPreview;
+  int _routingRequestSeq = 0;
   bool _loadingCategories = true;
   int? _selectedCategoryId;
   int _severity = 3;
@@ -69,14 +72,23 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
       _errorMessage = null;
     });
     try {
-      final cats = await context.read<ReportsService>().getCategories();
+      final service = context.read<ReportsService>();
+      final cats = await service.getCategories();
+      List<CoverageZoneItem> zones = const [];
+      try {
+        zones = await service.getZones();
+      } catch (_) {
+        // Zones overlay is optional in isolated widget tests.
+      }
       if (!mounted) return;
       setState(() {
         _categories = cats;
+        _zones = zones;
         if (_selectedCategoryId == null && cats.isNotEmpty) {
           _selectedCategoryId = cats.first.id;
         }
       });
+      _refreshRoutingPreview();
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = e.message);
@@ -85,6 +97,21 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
       setState(() => _errorMessage = 'Nu s-au putut încărca categoriile.');
     } finally {
       if (mounted) setState(() => _loadingCategories = false);
+    }
+  }
+
+  Future<void> _refreshRoutingPreview() async {
+    final reqId = ++_routingRequestSeq;
+    try {
+      final preview = await context.read<ReportsService>().resolveRouting(
+            latitude: _selectedPoint.latitude,
+            longitude: _selectedPoint.longitude,
+            categoryId: _selectedCategoryId,
+          );
+      if (!mounted || reqId != _routingRequestSeq) return;
+      setState(() => _routingPreview = preview);
+    } catch (_) {
+      // Routing preview degrades gracefully when unavailable.
     }
   }
 
@@ -130,6 +157,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
         }
       });
       _mapController.move(point, pos.accuracy > 5000 ? 13.0 : 16.0);
+      _refreshRoutingPreview();
     } catch (_) {
       if (!mounted) return;
       setState(() => _errorMessage =
@@ -375,12 +403,16 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                                 minZoom: 5.0,
                                 maxZoom: 19.0,
                                 backgroundColor: mapBackgroundColor(context),
-                                onTap: (_, point) =>
-                                    setState(() => _selectedPoint = point),
+                                onTap: (_, point) {
+                                  setState(() => _selectedPoint = point);
+                                  _refreshRoutingPreview();
+                                },
                               ),
                               children: [
                                 if (!widget.disableNetworkTiles)
                                   ...buildAdaptiveTileLayers(context),
+                                if (_zones.isNotEmpty)
+                                  buildSectorPolygonLayer(context, _zones),
                                 MarkerLayer(
                                   markers: [
                                     Marker(
@@ -457,6 +489,56 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                       ),
                     ),
                   ),
+                  if (_routingPreview != null) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      key: const Key('e5_routing_preview_banner'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        color: (_routingPreview!.hasRegisteredAuthority
+                                ? theme.colorScheme.primary
+                                : Colors.amber.shade800)
+                            .withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: (_routingPreview!.hasRegisteredAuthority
+                                  ? theme.colorScheme.primary
+                                  : Colors.amber.shade800)
+                              .withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            _routingPreview!.hasRegisteredAuthority
+                                ? Icons.account_balance_rounded
+                                : Icons.forward_to_inbox_rounded,
+                            size: 18,
+                            color: _routingPreview!.hasRegisteredAuthority
+                                ? theme.colorScheme.primary
+                                : Colors.amber.shade800,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _routingPreview!.hasRegisteredAuthority
+                                  ? '${_routingPreview!.zoneName != null ? 'Zonă: ${_routingPreview!.zoneName} • ' : ''}Va fi direcționată către ${_routingPreview!.assignedInstitutionName}.'
+                                  : _routingPreview!.fallbackEmail != null
+                                      ? '${_routingPreview!.zoneName != null ? 'Zonă: ${_routingPreview!.zoneName} • ' : ''}Instituția nu are cont activ — sesizarea va fi trimisă automat pe email către ${_routingPreview!.fallbackInstitutionName} (${_routingPreview!.fallbackEmail}).'
+                                      : 'Locație în afara zonelor mapate — sesizarea va rămâne vizibilă pe hartă.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   // 2. Category
                   Text(
@@ -492,6 +574,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                                 : (v) {
                                     setState(() => _selectedCategoryId = v);
                                     field.didChange(v);
+                                    _refreshRoutingPreview();
                                   },
                           ),
                         ),
