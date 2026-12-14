@@ -171,6 +171,13 @@ public class Epic1DemoSeederAndWorkflowTests : IAsyncLifetime
         var resolvedCount = await db.ReportDetails.CountAsync(r => r.Status == "Resolved");
         Assert.Equal(12, resolvedCount);
 
+        var r2 = await db.ReportDetails.FirstOrDefaultAsync(r => r.Description == Epic1DemoSeeder.Scenario2UnconfirmedReportDescription);
+        Assert.NotNull(r2);
+        Assert.Equal("Registered", r2!.Status);
+        Assert.Equal(0, r2.Confirmations);
+        Assert.Equal(0, r2.Denials);
+        Assert.Equal(30, r2.HeatScore);
+
         var maxOpenHeat = await db.ReportDetails
             .Where(r => r.Status == "Registered" || r.Status == "InReview" || r.Status == "InProgress")
             .MaxAsync(r => r.HeatScore);
@@ -183,7 +190,7 @@ public class Epic1DemoSeederAndWorkflowTests : IAsyncLifetime
 
         var health = await db.CityHealth.FirstOrDefaultAsync();
         Assert.NotNull(health);
-        Assert.Equal(70, health!.CityHealth); // 12 / 17 = 70% (drops to 66% on R1 create, jumps to 72% Green on R1 resolve)
+        Assert.Equal(70, health!.CityHealth); // 12 / 17 = 70% Green (drops to 66% on R1 create, returns to 72% Green on R1 resolve)
 
         // Verify Health + Readiness endpoints and seeded credentials work via HTTP.
         var client = _factory.CreateClient();
@@ -203,10 +210,10 @@ public class Epic1DemoSeederAndWorkflowTests : IAsyncLifetime
             new LoginRequest(Epic1DemoSeeder.ApprovedAuthorityEmail, ephemeralDemoPass));
         Assert.Equal(HttpStatusCode.OK, authLogin.StatusCode);
 
-        // Pending authority must remain blocked until Admin approves on E12.
+        // Pending test authority must remain blocked until Admin reviews it on E12.
         var pendingLogin = await client.PostAsJsonAsync(
             "/api/auth/login",
-            new LoginRequest(Epic1DemoSeeder.PendingAuthorityAsbEmail, ephemeralDemoPass));
+            new LoginRequest(Epic1DemoSeeder.PendingInvalidAuthorityEmail, ephemeralDemoPass));
         Assert.Equal(HttpStatusCode.Forbidden, pendingLogin.StatusCode);
     }
 
