@@ -116,6 +116,15 @@ class ApiClient {
     }
   }
 
+  Future<dynamic> delete(String path) async {
+    try {
+      final response = await _dio.delete<dynamic>(path);
+      return response.data;
+    } on DioException catch (e) {
+      throw _mapException(e);
+    }
+  }
+
   Future<dynamic> postMultipart(
     String path, {
     required Uint8List bytes,

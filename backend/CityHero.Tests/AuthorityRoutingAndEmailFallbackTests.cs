@@ -245,6 +245,38 @@ public class AuthorityRoutingAndEmailFallbackTests : IAsyncLifetime
         var allQueue = await GetJsonAsync<PagedReportsDto>(client, "/api/authority/reports?scope=all", s3Tok);
         Assert.Contains(allQueue.Items, r => r.Id == rS3.Report.Id);
         Assert.Contains(allQueue.Items, r => r.Id == rS6.Report.Id);
+
+        // Admin CRUD on /api/admin/external-contacts (and Citizen RBAC 403 check)
+        var forbiddenResp = await PostJsonAsync(client, "/api/admin/external-contacts", citTok,
+            new UpsertExternalContactRequest(sector3.Id, null, "Test", "test@test.ro"));
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenResp.StatusCode);
+
+        var contacts = await GetJsonAsync<List<ExternalAuthorityContactDto>>(client, "/api/admin/external-contacts", adminTok);
+        var s6Contact = Assert.Single(contacts, c => c.Email == "sesizari@primarie6.ro");
+
+        // Admin updates Sector 6 email contact -> immediately reflected in /api/zones/resolve
+        var updateContactResp = await PutJsonAsync(client, $"/api/admin/external-contacts/{s6Contact.Id}", adminTok,
+            new UpsertExternalContactRequest(s6Contact.ZoneId, null, "Primăria Sectorului 6 (Actualizat)", "nou@primarie6.ro"));
+        Assert.Equal(HttpStatusCode.OK, updateContactResp.StatusCode);
+
+        var previewUpdatedS6 = await GetJsonAsync<ReportRoutingPreviewDto>(
+            client, $"/api/zones/resolve?lat=44.4342&lon=26.0385&categoryId={roadsCat.Id}", citTok);
+        Assert.Equal("nou@primarie6.ro", previewUpdatedS6.FallbackEmail);
+
+        // Admin creates a category-specific Sector 6 contact and then deletes it
+        var createContactResp = await PostJsonAsync(client, "/api/admin/external-contacts", adminTok,
+            new UpsertExternalContactRequest(s6Contact.ZoneId, roadsCat.Id, "ADPDU Sector 6", "drumuri@adpdu6.ro"));
+        Assert.Equal(HttpStatusCode.Created, createContactResp.StatusCode);
+        var createdContact = (await createContactResp.Content.ReadFromJsonAsync<ExternalAuthorityContactDto>(JsonOpts))!;
+
+        var previewSpecific = await GetJsonAsync<ReportRoutingPreviewDto>(
+            client, $"/api/zones/resolve?lat=44.4342&lon=26.0385&categoryId={roadsCat.Id}", citTok);
+        Assert.Equal("drumuri@adpdu6.ro", previewSpecific.FallbackEmail);
+
+        using var delReq = new HttpRequestMessage(HttpMethod.Delete, $"/api/admin/external-contacts/{createdContact.Id}");
+        delReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminTok);
+        var delResp = await client.SendAsync(delReq);
+        Assert.Equal(HttpStatusCode.NoContent, delResp.StatusCode);
     }
 
     private static async Task<T> GetJsonAsync<T>(HttpClient client, string url, string token)

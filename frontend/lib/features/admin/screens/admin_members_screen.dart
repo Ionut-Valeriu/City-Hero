@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/auth/auth_models.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/widgets/filter_dropdown.dart';
 import '../../../core/widgets/role_app_scaffold.dart';
 import '../../citizen/models/report_models.dart';
 import '../../citizen/services/reports_service.dart';
@@ -17,13 +18,19 @@ class AdminMembersScreen extends StatefulWidget {
 }
 
 class _AdminMembersScreenState extends State<AdminMembersScreen> {
+  String _activeTab = 'members';
   String _statusFilter = 'pending';
   List<InstitutionMember> _members = [];
+  List<ExternalAuthorityContact> _contacts = [];
   List<CoverageZoneItem> _zones = [];
   List<CategoryItem> _categories = [];
   bool _isLoading = true;
+  bool _loadingContacts = false;
+  bool _contactsLoaded = false;
   int? _busyUserId;
+  int? _busyContactId;
   String? _errorMessage;
+  String? _contactsError;
 
   @override
   void initState() {
@@ -338,6 +345,399 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
     return '${two(local.day)}.${two(local.month)}.${local.year} ${two(local.hour)}:${two(local.minute)}';
   }
 
+  Future<void> _loadContacts() async {
+    setState(() {
+      _loadingContacts = true;
+      _contactsError = null;
+    });
+    try {
+      final items =
+          await context.read<AdminMembersService>().getExternalContacts();
+      if (!mounted) return;
+      setState(() {
+        _contacts = items;
+        _contactsLoaded = true;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _contactsError = e.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(
+        () => _contactsError = 'Nu s-au putut încărca contactele de email.',
+      );
+    } finally {
+      if (mounted) setState(() => _loadingContacts = false);
+    }
+  }
+
+  Future<void> _openContactDialog({ExternalAuthorityContact? existing}) async {
+    if (_zones.isEmpty && _categories.isEmpty) {
+      await _loadCatalogs();
+      if (!mounted) return;
+    }
+
+    if (_zones.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Nu s-au putut încărca zonele geografice.'),
+        ),
+      );
+      return;
+    }
+
+    final formKey = GlobalKey<FormState>();
+    int? selectedZoneId = existing?.zoneId ?? _zones.first.id;
+    int? selectedCategoryId = existing?.categoryId;
+    final institutionController =
+        TextEditingController(text: existing?.institutionName ?? '');
+    final emailController =
+        TextEditingController(text: existing?.email ?? '');
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) {
+          return AlertDialog(
+            key: const Key('admin_external_contact_dialog'),
+            title: Text(
+              existing == null
+                  ? 'Adaugă contact email fallback'
+                  : 'Editează contact email',
+            ),
+            content: SizedBox(
+              width: 440,
+              child: Form(
+                key: formKey,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      FormSelectDropdown<int>(
+                        fieldKey: const Key('contact_zone_dropdown'),
+                        value: selectedZoneId,
+                        placeholder: 'Selectează zona',
+                        prefixIcon: Icons.map_outlined,
+                        items: _zones
+                            .map(
+                              (z) => DropdownMenuItem<int>(
+                                value: z.id,
+                                child: Text(z.name),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (v) =>
+                            setDialogState(() => selectedZoneId = v),
+                      ),
+                      const SizedBox(height: 12),
+                      FormSelectDropdown<int?>(
+                        fieldKey: const Key('contact_category_dropdown'),
+                        value: selectedCategoryId,
+                        placeholder: 'Toate categoriile (general pe zonă)',
+                        prefixIcon: Icons.category_outlined,
+                        items: [
+                          const DropdownMenuItem<int?>(
+                            value: null,
+                            child: Text('Toate categoriile (general pe zonă)'),
+                          ),
+                          ..._categories.map(
+                            (c) => DropdownMenuItem<int?>(
+                              value: c.id,
+                              child: Text(c.name),
+                            ),
+                          ),
+                        ],
+                        onChanged: (v) =>
+                            setDialogState(() => selectedCategoryId = v),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        key: const Key('contact_institution_field'),
+                        controller: institutionController,
+                        decoration: const InputDecoration(
+                          labelText: 'Nume instituție',
+                          prefixIcon: Icon(Icons.account_balance_outlined),
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) {
+                            return 'Numele instituției este obligatoriu.';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        key: const Key('contact_email_field'),
+                        controller: emailController,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(
+                          labelText: 'Email oficial sesizări',
+                          prefixIcon: Icon(Icons.email_outlined),
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (v) {
+                          final trimmed = v?.trim() ?? '';
+                          if (trimmed.isEmpty ||
+                              !trimmed.contains('@') ||
+                              !trimmed.contains('.')) {
+                            return 'Introduceți o adresă de email validă.';
+                          }
+                          return null;
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Anulează'),
+              ),
+              FilledButton(
+                key: const Key('contact_save_button'),
+                onPressed: () {
+                  if (formKey.currentState!.validate() &&
+                      selectedZoneId != null) {
+                    Navigator.of(ctx).pop(true);
+                  }
+                },
+                child: const Text('Salvează'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    final instName = institutionController.text;
+    final email = emailController.text;
+    institutionController.dispose();
+    emailController.dispose();
+
+    if (saved != true || selectedZoneId == null || !mounted) return;
+
+    setState(() => _busyContactId = existing?.id ?? -1);
+    try {
+      final service = context.read<AdminMembersService>();
+      if (existing == null) {
+        await service.createExternalContact(
+          zoneId: selectedZoneId!,
+          categoryId: selectedCategoryId,
+          institutionName: instName,
+          email: email,
+        );
+      } else {
+        await service.updateExternalContact(
+          existing.id,
+          zoneId: selectedZoneId!,
+          categoryId: selectedCategoryId,
+          institutionName: instName,
+          email: email,
+        );
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            existing == null
+                ? 'Contactul de email a fost adăugat.'
+                : 'Contactul de email a fost actualizat.',
+          ),
+        ),
+      );
+      await _loadContacts();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } finally {
+      if (mounted) setState(() => _busyContactId = null);
+    }
+  }
+
+  Future<void> _deleteContact(ExternalAuthorityContact contact) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Șterge contact email'),
+        content: Text(
+          'Sigur doriți să ștergeți contactul ${contact.institutionName} (${contact.email}) pentru ${contact.zoneName}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Anulează'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Șterge'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _busyContactId = contact.id);
+    try {
+      await context.read<AdminMembersService>().deleteExternalContact(contact.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Contactul ${contact.institutionName} a fost șters.'),
+        ),
+      );
+      await _loadContacts();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } finally {
+      if (mounted) setState(() => _busyContactId = null);
+    }
+  }
+
+  Widget _buildContactsTab(ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: Text(
+                'Adresele oficiale folosite automat pentru trimiterea sesizărilor pe email când nicio autoritate aprobată din platformă nu acoperă zona și categoria respectivă.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            FilledButton.icon(
+              key: const Key('admin_add_contact_button'),
+              onPressed: _busyContactId != null
+                  ? null
+                  : () => _openContactDialog(),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Adaugă contact'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Expanded(
+          child: _loadingContacts
+              ? const Center(child: CircularProgressIndicator())
+              : _contactsError != null
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _contactsError!,
+                            style: TextStyle(color: theme.colorScheme.error),
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton(
+                            onPressed: _loadContacts,
+                            child: const Text('Reîncearcă'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : _contacts.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'Nu există contacte de email fallback configurate.',
+                          ),
+                        )
+                      : Card(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: SingleChildScrollView(
+                              child: DataTable(
+                                columnSpacing: 20,
+                                horizontalMargin: 16,
+                                columns: const [
+                                  DataColumn(label: Text('Zonă')),
+                                  DataColumn(label: Text('Categorie')),
+                                  DataColumn(label: Text('Instituție')),
+                                  DataColumn(label: Text('Email')),
+                                  DataColumn(label: Text('Acțiuni')),
+                                ],
+                                rows: _contacts.map((c) {
+                                  final busy = _busyContactId == c.id;
+                                  return DataRow(
+                                    cells: [
+                                      DataCell(Text(c.zoneName)),
+                                      DataCell(
+                                        Text(
+                                          c.categoryName ?? 'Toate categoriile',
+                                        ),
+                                      ),
+                                      DataCell(Text(c.institutionName)),
+                                      DataCell(
+                                        SelectableText(
+                                          c.email,
+                                          style: theme.textTheme.bodyMedium
+                                              ?.copyWith(
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ),
+                                      DataCell(
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            OutlinedButton.icon(
+                                              key: Key('edit_contact_${c.id}'),
+                                              onPressed: busy
+                                                  ? null
+                                                  : () => _openContactDialog(
+                                                        existing: c,
+                                                      ),
+                                              icon: const Icon(
+                                                Icons.edit_outlined,
+                                                size: 16,
+                                              ),
+                                              label: const Text('Editează'),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            IconButton.outlined(
+                                              key: Key('delete_contact_${c.id}'),
+                                              tooltip: 'Șterge contact',
+                                              onPressed: busy
+                                                  ? null
+                                                  : () => _deleteContact(c),
+                                              icon: Icon(
+                                                Icons.delete_outline_rounded,
+                                                size: 18,
+                                                color: theme.colorScheme.error,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                          ),
+                        ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -348,7 +748,9 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
       actions: [
         IconButton(
           tooltip: 'Reîncarcă',
-          onPressed: _isLoading ? null : _loadMembers,
+          onPressed: _activeTab == 'members'
+              ? (_isLoading ? null : _loadMembers)
+              : (_loadingContacts ? null : _loadContacts),
           icon: const Icon(Icons.refresh_rounded),
         ),
       ],
@@ -358,39 +760,66 @@ class _AdminMembersScreenState extends State<AdminMembersScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Wrap(
-              spacing: 8,
+              spacing: 12,
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                ChoiceChip(
-                  label: const Text('În așteptare'),
-                  selected: _statusFilter == 'pending',
-                  onSelected: (_) {
-                    setState(() => _statusFilter = 'pending');
-                    _loadMembers();
+                SegmentedButton<String>(
+                  key: const Key('admin_section_tabs'),
+                  segments: const [
+                    ButtonSegment(
+                      value: 'members',
+                      label: Text('Conturi instituții'),
+                      icon: Icon(Icons.account_balance_outlined, size: 18),
+                    ),
+                    ButtonSegment(
+                      value: 'contacts',
+                      label: Text('Contacte email fallback'),
+                      icon: Icon(Icons.forward_to_inbox_outlined, size: 18),
+                    ),
+                  ],
+                  selected: {_activeTab},
+                  onSelectionChanged: (sel) {
+                    final next = sel.first;
+                    setState(() => _activeTab = next);
+                    if (next == 'contacts' && !_contactsLoaded) {
+                      _loadContacts();
+                    }
                   },
                 ),
-                ChoiceChip(
-                  label: const Text('Aprobate'),
-                  selected: _statusFilter == 'approved',
-                  onSelected: (_) {
-                    setState(() => _statusFilter = 'approved');
-                    _loadMembers();
-                  },
-                ),
-                ChoiceChip(
-                  label: const Text('Toate'),
-                  selected: _statusFilter == 'all',
-                  onSelected: (_) {
-                    setState(() => _statusFilter = 'all');
-                    _loadMembers();
-                  },
-                ),
+                if (_activeTab == 'members') ...[
+                  ChoiceChip(
+                    label: const Text('În așteptare'),
+                    selected: _statusFilter == 'pending',
+                    onSelected: (_) {
+                      setState(() => _statusFilter = 'pending');
+                      _loadMembers();
+                    },
+                  ),
+                  ChoiceChip(
+                    label: const Text('Aprobate'),
+                    selected: _statusFilter == 'approved',
+                    onSelected: (_) {
+                      setState(() => _statusFilter = 'approved');
+                      _loadMembers();
+                    },
+                  ),
+                  ChoiceChip(
+                    label: const Text('Toate'),
+                    selected: _statusFilter == 'all',
+                    onSelected: (_) {
+                      setState(() => _statusFilter = 'all');
+                      _loadMembers();
+                    },
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 16),
             Expanded(
-              child: _isLoading
+              child: _activeTab == 'contacts'
+                  ? _buildContactsTab(theme)
+                  : _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : _errorMessage != null
                       ? Center(

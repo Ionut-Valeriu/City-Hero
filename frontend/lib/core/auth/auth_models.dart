@@ -146,3 +146,35 @@ class InstitutionMember {
     );
   }
 }
+
+class ExternalAuthorityContact {
+  final int id;
+  final int zoneId;
+  final String zoneName;
+  final int? categoryId;
+  final String? categoryName;
+  final String institutionName;
+  final String email;
+
+  const ExternalAuthorityContact({
+    required this.id,
+    required this.zoneId,
+    required this.zoneName,
+    this.categoryId,
+    this.categoryName,
+    required this.institutionName,
+    required this.email,
+  });
+
+  factory ExternalAuthorityContact.fromJson(Map<String, dynamic> json) {
+    return ExternalAuthorityContact(
+      id: (json['id'] as num).toInt(),
+      zoneId: (json['zoneId'] as num).toInt(),
+      zoneName: json['zoneName'] as String? ?? '',
+      categoryId: (json['categoryId'] as num?)?.toInt(),
+      categoryName: json['categoryName'] as String?,
+      institutionName: json['institutionName'] as String,
+      email: json['email'] as String,
+    );
+  }
+}

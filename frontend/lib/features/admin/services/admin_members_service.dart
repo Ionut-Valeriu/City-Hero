@@ -54,4 +54,56 @@ class AdminMembersService {
       data: {'approved': false},
     );
   }
+
+  Future<List<ExternalAuthorityContact>> getExternalContacts() async {
+    final data = await _apiClient.get('/api/admin/external-contacts');
+    final list = data as List<dynamic>;
+    return list
+        .map(
+          (item) =>
+              ExternalAuthorityContact.fromJson(item as Map<String, dynamic>),
+        )
+        .toList();
+  }
+
+  Future<ExternalAuthorityContact> createExternalContact({
+    required int zoneId,
+    int? categoryId,
+    required String institutionName,
+    required String email,
+  }) async {
+    final data = await _apiClient.post(
+      '/api/admin/external-contacts',
+      data: {
+        'zoneId': zoneId,
+        'categoryId': categoryId,
+        'institutionName': institutionName.trim(),
+        'email': email.trim(),
+      },
+    );
+    return ExternalAuthorityContact.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<ExternalAuthorityContact> updateExternalContact(
+    int id, {
+    required int zoneId,
+    int? categoryId,
+    required String institutionName,
+    required String email,
+  }) async {
+    final data = await _apiClient.put(
+      '/api/admin/external-contacts/$id',
+      data: {
+        'zoneId': zoneId,
+        'categoryId': categoryId,
+        'institutionName': institutionName.trim(),
+        'email': email.trim(),
+      },
+    );
+    return ExternalAuthorityContact.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<void> deleteExternalContact(int id) async {
+    await _apiClient.delete('/api/admin/external-contacts/$id');
+  }
 }
