@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Net;
+using System.Text.RegularExpressions;
 using CityHero.Data;
 using CityHero.Data.Entities;
 using CityHero.Data.Views;
+using CityHero.DTOs.Admin;
 using CityHero.DTOs.Zones;
 using CityHero.Exceptions;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +22,10 @@ public interface IAuthorityRoutingService
     Task<List<ReportDetailView>> FilterReportsForAuthorityAsync(int authorityUserId, List<ReportDetailView> reports, CancellationToken ct = default);
     Task<ReportEmailDispatchDto?> DispatchFallbackEmailIfNeededAsync(ReportDetailView report, CancellationToken ct = default);
     Task<Dictionary<int, ReportRoutingSnapshot>> GetRoutingSnapshotsAsync(IEnumerable<ReportDetailView> reports, CancellationToken ct = default);
+    Task<List<ExternalAuthorityContactDto>> GetExternalContactsAsync(CancellationToken ct = default);
+    Task<ExternalAuthorityContactDto> CreateExternalContactAsync(UpsertExternalContactRequest request, CancellationToken ct = default);
+    Task<ExternalAuthorityContactDto> UpdateExternalContactAsync(int id, UpsertExternalContactRequest request, CancellationToken ct = default);
+    Task DeleteExternalContactAsync(int id, CancellationToken ct = default);
 }
 
 public record ReportRoutingSnapshot(
@@ -467,6 +473,157 @@ public class AuthorityRoutingService(
 
         return null;
     }
+
+    public async Task<List<ExternalAuthorityContactDto>> GetExternalContactsAsync(CancellationToken ct = default)
+    {
+        var items = await dbContext.ExternalAuthorityContacts
+            .AsNoTracking()
+            .Include(c => c.Zone)
+            .Include(c => c.Category)
+            .OrderBy(c => c.Zone.IsCityWide)
+            .ThenBy(c => c.ZoneId)
+            .ThenBy(c => c.CategoryId.HasValue)
+            .ThenBy(c => c.InstitutionName)
+            .ToListAsync(ct);
+
+        return items.Select(ToExternalContactDto).ToList();
+    }
+
+    public async Task<ExternalAuthorityContactDto> CreateExternalContactAsync(
+        UpsertExternalContactRequest request,
+        CancellationToken ct = default)
+    {
+        var (institutionName, email) = await ValidateExternalContactRequestAsync(request, excludeId: null, ct);
+
+        var entity = new ExternalAuthorityContact
+        {
+            ZoneId = request.ZoneId,
+            CategoryId = request.CategoryId,
+            InstitutionName = institutionName,
+            Email = email
+        };
+
+        dbContext.ExternalAuthorityContacts.Add(entity);
+        await dbContext.SaveChangesAsync(ct);
+
+        return await LoadExternalContactDtoAsync(entity.Id, ct);
+    }
+
+    public async Task<ExternalAuthorityContactDto> UpdateExternalContactAsync(
+        int id,
+        UpsertExternalContactRequest request,
+        CancellationToken ct = default)
+    {
+        var entity = await dbContext.ExternalAuthorityContacts.FirstOrDefaultAsync(c => c.Id == id, ct)
+            ?? throw new ApiException(
+                StatusCodes.Status404NotFound,
+                "NOT_FOUND",
+                "Contactul instituțional nu a fost găsit.");
+
+        var (institutionName, email) = await ValidateExternalContactRequestAsync(request, excludeId: id, ct);
+
+        entity.ZoneId = request.ZoneId;
+        entity.CategoryId = request.CategoryId;
+        entity.InstitutionName = institutionName;
+        entity.Email = email;
+
+        await dbContext.SaveChangesAsync(ct);
+
+        return await LoadExternalContactDtoAsync(entity.Id, ct);
+    }
+
+    public async Task DeleteExternalContactAsync(int id, CancellationToken ct = default)
+    {
+        var entity = await dbContext.ExternalAuthorityContacts.FirstOrDefaultAsync(c => c.Id == id, ct)
+            ?? throw new ApiException(
+                StatusCodes.Status404NotFound,
+                "NOT_FOUND",
+                "Contactul instituțional nu a fost găsit.");
+
+        dbContext.ExternalAuthorityContacts.Remove(entity);
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+    private async Task<(string InstitutionName, string Email)> ValidateExternalContactRequestAsync(
+        UpsertExternalContactRequest request,
+        int? excludeId,
+        CancellationToken ct)
+    {
+        var errors = new Dictionary<string, string[]>();
+        var institutionName = request.InstitutionName?.Trim() ?? string.Empty;
+        var email = request.Email?.Trim().ToLowerInvariant() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(institutionName) || institutionName.Length > 150)
+        {
+            errors["institutionName"] = ["Numele instituției este obligatoriu (maxim 150 de caractere)."];
+        }
+
+        if (string.IsNullOrWhiteSpace(email) || email.Length > 150 ||
+            !Regex.IsMatch(email, @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
+        {
+            errors["email"] = ["Introduceți o adresă de email validă (maxim 150 de caractere)."];
+        }
+
+        var zoneExists = await dbContext.CoverageZones.AnyAsync(z => z.Id == request.ZoneId, ct);
+        if (!zoneExists)
+        {
+            errors["zoneId"] = ["Zona selectată nu există."];
+        }
+
+        if (request.CategoryId.HasValue)
+        {
+            var catExists = await dbContext.Categories.AnyAsync(c => c.Id == request.CategoryId.Value, ct);
+            if (!catExists)
+            {
+                errors["categoryId"] = ["Categoria selectată nu există."];
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new ApiException(
+                StatusCodes.Status400BadRequest,
+                "VALIDATION_ERROR",
+                "Datele introduse nu sunt valide.",
+                errors);
+        }
+
+        var duplicateExists = await dbContext.ExternalAuthorityContacts.AnyAsync(
+            c => c.ZoneId == request.ZoneId &&
+                 c.CategoryId == request.CategoryId &&
+                 (!excludeId.HasValue || c.Id != excludeId.Value),
+            ct);
+        if (duplicateExists)
+        {
+            throw new ApiException(
+                StatusCodes.Status409Conflict,
+                "CONTACT_ALREADY_EXISTS",
+                "Există deja un contact de email configurat pentru această combinație de zonă și categorie.");
+        }
+
+        return (institutionName, email);
+    }
+
+    private async Task<ExternalAuthorityContactDto> LoadExternalContactDtoAsync(int id, CancellationToken ct)
+    {
+        var loaded = await dbContext.ExternalAuthorityContacts
+            .AsNoTracking()
+            .Include(c => c.Zone)
+            .Include(c => c.Category)
+            .FirstAsync(c => c.Id == id, ct);
+
+        return ToExternalContactDto(loaded);
+    }
+
+    private static ExternalAuthorityContactDto ToExternalContactDto(ExternalAuthorityContact c) =>
+        new(
+            c.Id,
+            c.ZoneId,
+            c.Zone?.Name ?? string.Empty,
+            c.CategoryId,
+            c.Category?.Name,
+            c.InstitutionName,
+            c.Email);
 
     private static ReportEmailDispatchDto ToDispatchDto(ReportEmailDispatch d) =>
         new(d.ZoneName, d.RecipientInstitution, d.RecipientEmail, d.Status, DateTime.SpecifyKind(d.SentAt, DateTimeKind.Utc));
