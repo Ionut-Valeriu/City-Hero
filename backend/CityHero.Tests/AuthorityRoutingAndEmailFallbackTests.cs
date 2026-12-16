@@ -213,6 +213,13 @@ public class AuthorityRoutingAndEmailFallbackTests : IAsyncLifetime
         Assert.Equal("Sector 6", previewS6.ZoneName);
         Assert.Equal("sesizari@primarie6.ro", previewS6.FallbackEmail);
 
+        // Outside Bucharest (Brăila) -> must NOT route to PMB or send Bucharest fallback email
+        var previewOutside = await GetJsonAsync<ReportRoutingPreviewDto>(
+            client, $"/api/zones/resolve?lat=45.2692&lon=27.9575&categoryId={roadsCat.Id}", citTok);
+        Assert.Null(previewOutside.ZoneName);
+        Assert.False(previewOutside.HasRegisteredAuthority);
+        Assert.Null(previewOutside.FallbackEmail);
+
         // Create report in Sector 3 (covered by S3 Authority -> NO fallback email)
         var rS3Resp = await PostJsonAsync(client, "/api/reports", citTok, new CreateReportRequest(
             roadsCat.Id, "Groapă mare pe Bulevardul Decebal Sector 3.", 4, 44.426200m, 26.131800m, null, false));
