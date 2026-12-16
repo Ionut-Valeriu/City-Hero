@@ -64,7 +64,19 @@ public class AuthorityRoutingService(
     {
         var zones = await dbContext.CoverageZones.AsNoTracking().ToListAsync(ct);
         var detectedZone = GeoZoneResolver.ResolveZone(zones, latitude, longitude);
-        var cityWideZone = zones.FirstOrDefault(z => z.IsCityWide);
+        if (detectedZone is null)
+        {
+            return new ReportRoutingPreviewDto(
+                ZoneId: null,
+                ZoneCode: null,
+                ZoneName: null,
+                HasRegisteredAuthority: false,
+                AssignedInstitutionName: null,
+                FallbackInstitutionName: null,
+                FallbackEmail: null);
+        }
+
+        var cityWideZone = zones.FirstOrDefault(z => z.IsCityWide && z.City == detectedZone.City);
 
         var approvedInstitutions = await LoadApprovedInstitutionsAsync(ct);
         var matched = MatchBestInstitution(approvedInstitutions, detectedZone, categoryId);
@@ -392,6 +404,11 @@ public class AuthorityRoutingService(
         CoverageZone? detectedZone,
         int? categoryId)
     {
+        if (detectedZone is null)
+        {
+            return null;
+        }
+
         ApprovedInstitutionScope? best = null;
         var bestScore = -1;
 
